@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Maps a unique team invite code (e.g. LMB-XXXXXX) to a workspace ID for secure single-document lookup.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Target workspace document ID."
+        },
+        "workspaceName": {
+          "type": "string",
+          "description": "Display name of the team or company."
+        },
+        "joinCode": {
+          "type": "string",
+          "description": "Unique uppercase join code matching document ID."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the primary admin who created the workspace."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when invite was created."
+        }
+      },
+      "required": ["workspaceId", "workspaceName", "joinCode", "ownerUid", "createdAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A team or company workspace supporting up to 10 admins and real-time overtime tracking.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Team or company name."
+        },
+        "joinCode": {
+          "type": "string",
+          "description": "Unique invite code (e.g. LMB-84K2PQ)."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Primary Admin Firebase Auth UID (immutable)."
+        },
+        "adminUids": {
+          "type": "array",
+          "description": "Bounded list of Admin UIDs (1 to 10 admins max)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of workspace member Auth UIDs (up to 200)."
+        },
+        "demoMode": {
+          "type": "boolean",
+          "description": "Indicates whether this workspace was created via Demo Seed mode."
+        },
+        "webPortalUrl": {
+          "type": "string",
+          "description": "Optional shareable responsive web portal link for iOS/Desktop access."
+        },
+        "defaultHourlyRate": {
+          "type": "integer",
+          "description": "Optional default team overtime hourly rate in Rupiah (0 or omitted means disabled)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at last update."
+        }
+      },
+      "required": ["name", "joinCode", "ownerUid", "adminUids", "memberUids", "demoMode", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Profile and role record for a member or admin inside a workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID that owns this member profile."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Member full name."
+        },
+        "division": {
+          "type": "string",
+          "description": "Member division or job title."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["PRIMARY_ADMIN", "ADMIN", "MEMBER"],
+          "description": "Workspace role."
+        },
+        "pinHash": {
+          "type": "string",
+          "description": "SHA-256 hash of optional 4-6 digit member PIN for cross-device/iOS verification."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the member is active in the workspace."
+        },
+        "hourlyRate": {
+          "type": "integer",
+          "description": "Optional member-specific overtime hourly rate in Rupiah (0 or omitted falls back to workspace default)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized workspace member Auth UIDs for zero-lookup list rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at join."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at last update."
+        }
+      },
+      "required": ["workspaceId", "userId", "fullName", "division", "role", "pinHash", "active", "memberUids", "createdAt", "updatedAt"]
+    },
+    "OvertimeEntry": {
+      "title": "OvertimeEntry",
+      "description": "A single overtime work submission with automatic cross-midnight duration calculation and approval audit trail.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the submitting user."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "WorkspaceMember document ID of the employee."
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Denormalized employee full name."
+        },
+        "memberDivision": {
+          "type": "string",
+          "description": "Denormalized employee division/position."
+        },
+        "dateIso": {
+          "type": "string",
+          "description": "Overtime date in YYYY-MM-DD format."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Start time in HH:mm 24-hour format."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "End time in HH:mm 24-hour format."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Calculated overtime duration in minutes (1 to 1440, supporting cross-midnight)."
+        },
+        "overnight": {
+          "type": "boolean",
+          "description": "True when endTime crosses midnight past startTime."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Task description or reason for overtime."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "description": "Approval workflow status."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "description": "Optional Auth UID of the Admin who approved or rejected."
+        },
+        "reviewedByName": {
+          "type": "string",
+          "description": "Optional display name of the Admin who approved or rejected."
+        },
+        "rejectionReason": {
+          "type": "string",
+          "description": "Optional short note from Admin when rejecting."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when Admin reviewed the entry."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized workspace member Auth UIDs for zero-lookup list rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) at last update."
+        }
+      },
+      "required": ["workspaceId", "userId", "memberId", "memberName", "memberDivision", "dateIso", "startTime", "endTime", "durationMinutes", "overnight", "notes", "status", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaceInvites/{joinCode}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Single-document lookup mapping invite code to workspace metadata."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Team/company workspaces with multi-admin RBAC (up to 10 admins)."
+    },
+    "/workspaces/{workspaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Workspace member profiles, divisions, roles, and PIN hashes."
+    },
+    "/workspaces/{workspaceId}/overtimeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/OvertimeEntry" },
+      "description": "Overtime entries submitted by team members and reviewed by admins."
+    }
+  }
+}

@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Catat Lembur</string>
+    <string name="app_tagline">Pencatatan &amp; Persetujuan Jam Lembur Tim Real-Time</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="sign_in_subtitle">Sinkronisasi real-time di Android &amp; Portal Web (iOS / Desktop) dengan Firebase Firestore</string>
+    <string name="workspace_create_title">Buat Tim / Perusahaan Baru</string>
+    <string name="workspace_create_subtitle">Jadi Admin Utama, buat kode tim unik, dan kelola hingga 10 Admin</string>
+    <string name="workspace_join_title">Gabung ke Tim</string>
+    <string name="workspace_join_subtitle">Masukkan Kode Undangan Tim, Nama, Divisi, dan PIN 4–6 digit</string>
+    <string name="demo_mode_button">Coba Mode Demo</string>
+    <string name="demo_mode_subtitle">Langsung isi 1 Tim contoh dengan 5 Admin, 5 Anggota &amp; 12 riwayat lembur</string>
+    <string name="quick_guide_title">Panduan Penggunaan Singkat</string>
+    <string name="share_invite_whatsapp">Bagikan Kode &amp; Link Web ke WhatsApp</string>
+    <string name="share_summary_whatsapp">Kirim Ringkasan Lembur ke WhatsApp</string>
+    <string name="export_excel">Ekspor Excel (.xlsx)</string>
+    <string name="export_pdf">Ekspor PDF</string>
+    <string name="nav_dashboard">Ringkasan</string>
+    <string name="nav_approvals">Persetujuan</string>
+    <string name="nav_recap">Rekap</string>
+    <string name="nav_team">Tim</string>
+    <string name="status_pending">Menunggu Persetujuan</string>
+    <string name="status_approved">Disetujui</string>
+    <string name="status_rejected">Ditolak</string>
+    <string name="action_approve">Setujui</string>
+    <string name="action_reject">Tolak</string>
+    <string name="action_log_overtime">Catat Lembur</string>
+    <string name="action_sign_out">Keluar Akun</string>
+</resources>

@@ -1,0 +1,314 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAppAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'farahrifa58@gmail.com';
+    }
+
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn() &&
+             workspaceDoc(workspaceId).data.ownerUid == request.auth.uid;
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return isSignedIn() &&
+             (request.auth.uid in workspaceDoc(workspaceId).data.adminUids);
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isSignedIn() &&
+             (request.auth.uid in workspaceDoc(workspaceId).data.memberUids);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidWorkspaceInvite(data) {
+      return data.workspaceId is string && isValidId(data.workspaceId) &&
+             data.workspaceName is string && data.workspaceName.size() >= 2 && data.workspaceName.size() <= 100 &&
+             data.joinCode is string && data.joinCode.size() >= 4 && data.joinCode.size() <= 24 && isValidId(data.joinCode) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWorkspace(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.joinCode is string && data.joinCode.size() >= 4 && data.joinCode.size() <= 24 && isValidId(data.joinCode) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.adminUids is list && data.adminUids.size() >= 1 && data.adminUids.size() <= 10 &&
+             data.adminUids[0] is string &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 200 &&
+             data.memberUids[0] is string &&
+             data.demoMode is bool &&
+             (!('webPortalUrl' in data) || data.webPortalUrl == null || (data.webPortalUrl is string && data.webPortalUrl.size() <= 300)) &&
+             (!('defaultHourlyRate' in data) || data.defaultHourlyRate == null || (data.defaultHourlyRate is int && data.defaultHourlyRate >= 0 && data.defaultHourlyRate <= 100000000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.workspaceId is string && isValidId(data.workspaceId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.division is string && data.division.size() >= 1 && data.division.size() <= 80 &&
+             data.role in ['PRIMARY_ADMIN', 'ADMIN', 'MEMBER'] &&
+             data.pinHash is string && data.pinHash.size() <= 128 &&
+             data.active is bool &&
+             (!('hourlyRate' in data) || data.hourlyRate == null || (data.hourlyRate is int && data.hourlyRate >= 0 && data.hourlyRate <= 100000000)) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 200 &&
+             data.memberUids[0] is string &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOvertimeEntry(data) {
+      return data.workspaceId is string && isValidId(data.workspaceId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberId is string && isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.memberDivision is string && data.memberDivision.size() >= 1 && data.memberDivision.size() <= 80 &&
+             data.dateIso is string && data.dateIso.size() == 10 && data.dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1440 &&
+             data.overnight is bool &&
+             data.notes is string && data.notes.size() >= 1 && data.notes.size() <= 500 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 200 &&
+             data.memberUids[0] is string &&
+             (!('reviewedByUid' in data) || data.reviewedByUid == null || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128)) &&
+             (!('reviewedByName' in data) || data.reviewedByName == null || (data.reviewedByName is string && data.reviewedByName.size() <= 80)) &&
+             (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 300)) &&
+             (!('reviewedAt' in data) || data.reviewedAt == null || (data.reviewedAt is timestamp && data.reviewedAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION: /workspaceInvites/{joinCode} ---
+    match /workspaceInvites/{joinCode} {
+      // Single-document lookup by exact invite code only (never enumerable)
+      allow get: if isSignedIn() && isValidId(joinCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(joinCode) &&
+                       incoming().keys().hasAll(['workspaceId', 'workspaceName', 'joinCode', 'ownerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['workspaceId', 'workspaceName', 'joinCode', 'ownerUid', 'createdAt']) &&
+                       isValidWorkspaceInvite(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().joinCode == joinCode;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                       isValidId(joinCode) &&
+                       (existing().ownerUid == request.auth.uid || isAppAdmin());
+    }
+
+    // --- COLLECTION: /workspaces/{workspaceId} ---
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() &&
+                    isValidId(workspaceId) &&
+                    (request.auth.uid in existing().memberUids);
+
+      // Client MUST query with .whereArrayContains("memberUids", uid)
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       incoming().keys().hasAll(['name', 'joinCode', 'ownerUid', 'adminUids', 'memberUids', 'demoMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'joinCode', 'ownerUid', 'adminUids', 'memberUids', 'demoMode', 'webPortalUrl', 'defaultHourlyRate', 'createdAt', 'updatedAt']) &&
+                       isValidWorkspace(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       (request.auth.uid in incoming().adminUids) &&
+                       (request.auth.uid in incoming().memberUids);
+
+      allow update: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       isValidWorkspace(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().demoMode == existing().demoMode && (
+                         // Action 1: Primary Admin manages team settings, default hourly rate, admins (max 10), and members
+                         (request.auth.uid == existing().ownerUid &&
+                          (existing().ownerUid in incoming().adminUids) &&
+                          (existing().ownerUid in incoming().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'adminUids', 'memberUids', 'webPortalUrl', 'defaultHourlyRate', 'updatedAt'])) ||
+                         // Action 2: Co-Admin updates workspace name, portal URL, or default hourly rate
+                         ((request.auth.uid in existing().adminUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'webPortalUrl', 'defaultHourlyRate', 'updatedAt'])) ||
+                         // Action 3: New user joins via invite code (can only append own UID to memberUids)
+                         (!(request.auth.uid in existing().memberUids) &&
+                          (request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Action 4: Non-owner member leaves workspace
+                         (request.auth.uid != existing().ownerUid &&
+                          (request.auth.uid in existing().memberUids) &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          !(request.auth.uid in incoming().adminUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          existing().adminUids.hasAll(incoming().adminUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'adminUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       (existing().ownerUid == request.auth.uid || isAppAdmin());
+
+      // --- SUBCOLLECTION: /workspaces/{workspaceId}/members/{memberId} ---
+      match /members/{memberId} {
+        allow get: if isSignedIn() &&
+                      isValidId(workspaceId) &&
+                      isValidId(memberId) &&
+                      (request.auth.uid in existing().memberUids);
+
+        // Zero get()/exists() in allow list; client MUST query .whereArrayContains("memberUids", uid)
+        allow list: if isSignedIn() &&
+                       (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(memberId) &&
+                         incoming().keys().hasAll(['workspaceId', 'userId', 'fullName', 'division', 'role', 'pinHash', 'active', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['workspaceId', 'userId', 'fullName', 'division', 'role', 'pinHash', 'active', 'hourlyRate', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidWorkspaceMember(incoming()) &&
+                         incoming().workspaceId == workspaceId &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         exists(/databases/$(database)/documents/workspaces/$(workspaceId)) && (
+                           // Owner creates own PRIMARY_ADMIN profile or Demo Seed team profiles
+                           (isWorkspaceOwner(workspaceId) && incoming().userId == request.auth.uid) ||
+                           // Joining user creates own MEMBER profile (prevents self-assigned admin roles)
+                           (memberId == request.auth.uid &&
+                            incoming().userId == request.auth.uid &&
+                            incoming().role == 'MEMBER' &&
+                            isWorkspaceMember(workspaceId))
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(memberId) &&
+                         isValidWorkspaceMember(incoming()) &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Primary Admin manages roles (ADMIN/MEMBER), hourlyRate, and team profile
+                           (isWorkspaceOwner(workspaceId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'fullName', 'division', 'active', 'hourlyRate', 'memberUids', 'updatedAt'])) ||
+                           // Action 2: Co-Admin sets per-member hourlyRate or syncs denormalized memberUids
+                           (isWorkspaceAdmin(workspaceId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['hourlyRate', 'memberUids', 'updatedAt'])) ||
+                           // Action 3: Member edits own name, division, PIN hash, or own hourlyRate (role immutable)
+                           (existing().userId == request.auth.uid &&
+                            incoming().role == existing().role &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'division', 'pinHash', 'hourlyRate', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(memberId) &&
+                         ((isWorkspaceOwner(workspaceId) && existing().role != 'PRIMARY_ADMIN') ||
+                          (existing().userId == request.auth.uid && existing().role != 'PRIMARY_ADMIN'));
+      }
+
+      // --- SUBCOLLECTION: /workspaces/{workspaceId}/overtimeEntries/{entryId} ---
+      match /overtimeEntries/{entryId} {
+        allow get: if isSignedIn() &&
+                      isValidId(workspaceId) &&
+                      isValidId(entryId) &&
+                      (request.auth.uid in existing().memberUids);
+
+        // Zero get()/exists() in allow list; client MUST query .whereArrayContains("memberUids", uid)
+        allow list: if isSignedIn() &&
+                       (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['workspaceId', 'userId', 'memberId', 'memberName', 'memberDivision', 'dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'status', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['workspaceId', 'userId', 'memberId', 'memberName', 'memberDivision', 'dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'status', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'reviewedAt', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidOvertimeEntry(incoming()) &&
+                         incoming().workspaceId == workspaceId &&
+                         incoming().userId == request.auth.uid &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+                         isWorkspaceMember(workspaceId) && (
+                           // Standard submission: must start as PENDING with no review fields
+                           (incoming().status == 'PENDING' &&
+                            !('reviewedByUid' in incoming()) &&
+                            !('reviewedByName' in incoming()) &&
+                            !('rejectionReason' in incoming()) &&
+                            !('reviewedAt' in incoming())) ||
+                           // Demo Seed creation by Owner in a demoMode workspace
+                           (isWorkspaceOwner(workspaceId) && workspaceDoc(workspaceId).data.demoMode == true)
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(entryId) &&
+                         isValidOvertimeEntry(incoming()) &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().userId == existing().userId &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Member edits own PENDING overtime entry (locked once terminal APPROVED/REJECTED)
+                           (existing().userId == request.auth.uid &&
+                            existing().status == 'PENDING' &&
+                            incoming().status == 'PENDING' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'updatedAt'])) ||
+                           // Action 2: Workspace Admin approves or rejects a PENDING overtime entry
+                           (isWorkspaceAdmin(workspaceId) &&
+                            existing().status == 'PENDING' &&
+                            incoming().status in ['APPROVED', 'REJECTED'] &&
+                            incoming().reviewedByUid == request.auth.uid &&
+                            ('reviewedByName' in incoming()) &&
+                            ('reviewedAt' in incoming()) &&
+                            (incoming().status == 'APPROVED' ||
+                             ('rejectionReason' in incoming() && incoming().rejectionReason is string && incoming().rejectionReason.size() >= 1)) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'reviewedAt', 'updatedAt'])) ||
+                           // Action 3: Workspace Admin syncs denormalized memberUids
+                           (isWorkspaceAdmin(workspaceId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(workspaceId) &&
+                         isValidId(entryId) &&
+                         ((existing().userId == request.auth.uid && existing().status == 'PENDING') ||
+                          isWorkspaceOwner(workspaceId));
+      }
+    }
+  }
+}

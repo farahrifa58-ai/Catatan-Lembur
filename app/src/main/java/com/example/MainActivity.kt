@@ -1,0 +1,123 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.OvertimeRepository
+import com.example.data.PreferencesRepository
+import com.example.data.authStateFlow
+import com.example.data.signOutUser
+import com.example.model.AppThemeMode
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.MainWorkspaceRoot
+import com.example.ui.theme.CatatLemburTheme
+import com.example.viewmodel.CatatLemburViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            CatatLemburApp()
+        }
+    }
+}
+
+@Composable
+private fun CatatLemburApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val preferencesRepository = remember(context) {
+        PreferencesRepository(context.applicationContext)
+    }
+    val credentialManager = remember(context) {
+        CredentialManager.create(context)
+    }
+
+    val themeMode by preferencesRepository.themeMode.collectAsStateWithLifecycle(
+        initialValue = AppThemeMode.SYSTEM
+    )
+    val systemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (themeMode) {
+        AppThemeMode.SYSTEM -> systemDark
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+    }
+
+    val currentUser by remember { Firebase.auth.authStateFlow() }.collectAsStateWithLifecycle(
+        initialValue = Firebase.auth.currentUser
+    )
+
+    CatatLemburTheme(darkTheme = isDarkTheme) {
+        val user = currentUser
+        if (user == null) {
+            AuthScreen(
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = {
+                    scope.launch {
+                        val next = if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+                        preferencesRepository.setThemeMode(next)
+                    }
+                },
+                onAuthSuccess = {
+                    // AuthStateListener updates currentUser reactively
+                }
+            )
+        } else {
+            val uid = user.uid
+            val displayName = user.displayName?.takeIf { it.isNotBlank() }
+                ?: user.email?.substringBefore("@")
+                ?: "Pengguna"
+
+            key(uid) {
+                val vm: CatatLemburViewModel = viewModel(
+                    key = uid,
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY]) {
+                                "APPLICATION_KEY missing from CreationExtras"
+                            }
+                            val databaseId = app.getString(R.string.firestore_database_id)
+                            val db = FirebaseFirestore.getInstance(databaseId)
+                            CatatLemburViewModel(
+                                repository = OvertimeRepository(db),
+                                preferences = PreferencesRepository(app.applicationContext),
+                                currentUserId = uid,
+                                currentUserDisplayName = displayName
+                            )
+                        }
+                    }
+                )
+
+                MainWorkspaceRoot(
+                    viewModel = vm,
+                    isDarkTheme = isDarkTheme,
+                    onSignOut = {
+                        signOutUser(
+                            credentialManager = credentialManager,
+                            scope = scope
+                        )
+                    }
+                )
+            }
+        }
+    }
+}

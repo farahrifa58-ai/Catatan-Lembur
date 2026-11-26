@@ -1,0 +1,6 @@
+{
+  "name": "Catat Lembur",
+  "description": "Aplikasi manajemen dan pencatatan jam lembur kerja real-time untuk tim dengan multi-admin, persetujuan lembur, rekap mingguan/bulanan, dan ekspor Excel/PDF/WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
