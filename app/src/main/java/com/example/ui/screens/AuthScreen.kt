@@ -106,6 +106,7 @@ fun AuthScreen(
 
         Box(
             modifier = Modifier
+                .background(MaterialTheme.colorScheme.background)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
@@ -136,18 +137,51 @@ fun AuthScreen(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Catat, Setujui & Rekap Lembur Real-Time",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Semua Admin (maks. 10 per tim) dan Anggota (tanpa batas) wajib masuk menggunakan Akun Google untuk sinkronisasi instan Android & Safari iPhone/iOS.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .testTag("auth_app_logo"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = androidx.compose.ui.graphics.Color(0xFF141937),
+                        shadowElevation = 4.dp
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.image_90),
+                            contentDescription = "Logo Catat Lembur",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Catat, Setujui & Rekap Lembur Real-Time",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Sinkronisasi Android & Safari iPhone/iOS",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
+
+                Text(
+                    text = "Semua Admin (maks. 10 per tim) dan Anggota (tanpa batas) wajib masuk menggunakan Akun Google untuk sinkronisasi instan Android & Safari iPhone/iOS.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 SoftNeumorphicCard(
                     shape = RoundedCornerShape(16.dp),

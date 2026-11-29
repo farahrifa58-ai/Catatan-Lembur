@@ -201,10 +201,16 @@ fun MainWorkspaceRoot(
 
         showWorkspaceSetup || activeWorkspace == null -> {
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 contentWindowInsets = WindowInsets(0, 0, 0, 0)
             ) { innerPadding ->
-                Box(modifier = Modifier.padding(innerPadding)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(innerPadding)
+                ) {
                     WorkspaceSetupScreen(
                         currentUserDisplayName = viewModel.currentUserDisplayName,
                         existingWorkspaces = existingWorkspaces,
@@ -373,6 +379,7 @@ fun MainWorkspaceRoot(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
                                 .padding(innerPadding)
                         ) {
                             if (useNavigationRail) {
@@ -404,13 +411,15 @@ fun MainWorkspaceRoot(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.background),
                                 contentAlignment = Alignment.TopCenter
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .widthIn(max = 880.dp)
+                                        .background(MaterialTheme.colorScheme.background)
                                 ) {
                                     when (effectiveTab) {
                                         WorkspaceTab.DASHBOARD -> {

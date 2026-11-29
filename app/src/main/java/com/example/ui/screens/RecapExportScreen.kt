@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.MemberOvertimeSummary
 import com.example.model.OvertimeEntry
@@ -105,12 +106,23 @@ fun RecapExportScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.background)
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Period Filter Chips (Hari Ini, Pilih Tanggal, Mingguan, Bulanan, Semua Waktu)
+        // Period Filter Chips (2x2 Grid: Hari Ini, Pilih Tanggal, Mingguan, Bulanan + Semua Waktu)
         item {
+            val selectPeriodAction: (RecapPeriod) -> Unit = { period ->
+                onSelectPeriod(period)
+                when (period) {
+                    RecapPeriod.SPECIFIC_DATE -> showDatePicker = true
+                    RecapPeriod.CUSTOM_MONTH -> monthDropdownExpanded = true
+                    else -> Unit
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = if (isAdmin) "Laporan Lembur Tim & Ekspor" else "Laporan & Ekspor Pribadi",
@@ -118,22 +130,80 @@ fun RecapExportScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(RecapPeriod.entries) { period ->
-                        FilterChip(
-                            selected = filterState.period == period,
-                            onClick = {
-                                onSelectPeriod(period)
-                                when (period) {
-                                    RecapPeriod.SPECIFIC_DATE -> showDatePicker = true
-                                    RecapPeriod.CUSTOM_MONTH -> monthDropdownExpanded = true
-                                    else -> Unit
-                                }
-                            },
-                            label = { Text(period.label) },
-                            modifier = Modifier.testTag("recap_period_${period.name.lowercase()}")
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(RecapPeriod.TODAY, RecapPeriod.SPECIFIC_DATE).forEach { period ->
+                            FilterChip(
+                                selected = filterState.period == period,
+                                onClick = { selectPeriodAction(period) },
+                                label = {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = period.label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("recap_period_${period.name.lowercase()}")
+                            )
+                        }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(RecapPeriod.THIS_WEEK, RecapPeriod.CUSTOM_MONTH).forEach { period ->
+                            FilterChip(
+                                selected = filterState.period == period,
+                                onClick = { selectPeriodAction(period) },
+                                label = {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = period.label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("recap_period_${period.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    FilterChip(
+                        selected = filterState.period == RecapPeriod.ALL_TIME,
+                        onClick = { selectPeriodAction(RecapPeriod.ALL_TIME) },
+                        label = {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = RecapPeriod.ALL_TIME.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("recap_period_${RecapPeriod.ALL_TIME.name.lowercase()}")
+                    )
                 }
 
                 // Contextual Sub-Selector (Date / Week / Month) & Member Filter
