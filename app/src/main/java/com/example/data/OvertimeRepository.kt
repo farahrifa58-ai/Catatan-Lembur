@@ -3,7 +3,9 @@ package com.example.data
 import android.content.Context
 import com.example.R
 import com.example.model.MemberRole
+import com.example.model.MembershipStatus
 import com.example.model.OvertimeEntry
+import com.example.model.OvertimeRateMode
 import com.example.model.OvertimeStatus
 import com.example.model.Workspace
 import com.example.model.WorkspaceMember
@@ -25,6 +27,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
+
+data class JoinWorkspaceOutcome(
+    val workspaceId: String,
+    val pendingApproval: Boolean,
+    val requestedRole: MemberRole
+)
 
 class OvertimeRepository(
     private val db: FirebaseFirestore,
@@ -78,6 +86,12 @@ class OvertimeRepository(
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     ).sortedWith(
                         compareBy<WorkspaceMember> {
+                            when (it.parsedMembershipStatus) {
+                                MembershipStatus.PENDING -> 0
+                                MembershipStatus.APPROVED -> 1
+                                MembershipStatus.REJECTED -> 2
+                            }
+                        }.thenBy {
                             when (it.parsedRole) {
                                 MemberRole.PRIMARY_ADMIN -> 0
                                 MemberRole.ADMIN -> 1
@@ -172,6 +186,12 @@ class OvertimeRepository(
                 "memberUids" to listOf(uid),
                 "demoMode" to false,
                 "webPortalUrl" to webPortalUrl,
+                "rateEnabled" to false,
+                "rateMode" to OvertimeRateMode.FLAT.name,
+                "defaultHourlyRate" to 0L,
+                "tier1HourlyRate" to 0L,
+                "tier2HourlyRate" to 0L,
+                "tier3PlusHourlyRate" to 0L,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -183,6 +203,7 @@ class OvertimeRepository(
                 "workspaceName" to cleanTeam,
                 "joinCode" to joinCode,
                 "ownerUid" to uid,
+                "adminCount" to 1L,
                 "createdAt" to FieldValue.serverTimestamp()
             )
             db.collection("workspaceInvites").document(joinCode).set(invitePayload).await()
@@ -194,6 +215,8 @@ class OvertimeRepository(
                 "fullName" to cleanOwner,
                 "division" to cleanDiv,
                 "role" to MemberRole.PRIMARY_ADMIN.name,
+                "requestedRole" to MemberRole.PRIMARY_ADMIN.name,
+                "membershipStatus" to MembershipStatus.APPROVED.name,
                 "pinHash" to OvertimeTimeUtils.sha256Hex(cleanPin),
                 "active" to true,
                 "memberUids" to listOf(uid),
@@ -214,7 +237,9 @@ class OvertimeRepository(
                     adminUids = listOf(uid),
                     memberUids = listOf(uid),
                     demoMode = false,
-                    webPortalUrl = webPortalUrl
+                    webPortalUrl = webPortalUrl,
+                    rateEnabled = false,
+                    rateMode = OvertimeRateMode.FLAT.name
                 )
             )
         } catch (e: CancellationException) {
@@ -229,12 +254,14 @@ class OvertimeRepository(
         joinCodeInput: String,
         fullName: String,
         division: String,
-        pin: String
-    ): Result<String> {
+        pin: String,
+        desiredRole: MemberRole = MemberRole.MEMBER
+    ): Result<JoinWorkspaceOutcome> {
         val cleanCode = joinCodeInput.trim().uppercase(Locale.US)
         val cleanName = fullName.trim()
         val cleanDiv = division.trim()
         val cleanPin = pin.trim()
+        val targetRole = if (desiredRole == MemberRole.ADMIN) MemberRole.ADMIN else MemberRole.MEMBER
 
         if (cleanCode.length !in 4..24 || !cleanCode.matches(Regex("^[A-Z0-9_\\-]+$"))) {
             return Result.failure(IllegalArgumentException("Format Kode Bergabung Tim tidak valid (contoh: LMB-XXXXXX)."))
@@ -245,7 +272,7 @@ class OvertimeRepository(
         if (cleanDiv.length !in 1..80) {
             return Result.failure(IllegalArgumentException("Divisi / Jabatan wajib diisi."))
         }
-        if (cleanPin.length !in 4..6 || !cleanPin.all { it.isDigit() }) {
+        if (cleanPin.isNotEmpty() && (cleanPin.length !in 4..6 || !cleanPin.all { it.isDigit() })) {
             return Result.failure(IllegalArgumentException("PIN keamanan wajib 4–6 digit angka."))
         }
 
@@ -259,9 +286,17 @@ class OvertimeRepository(
             val workspaceId = inviteSnap.getString("workspaceId")?.takeIf { it.isNotBlank() }
                 ?: return Result.failure(IllegalStateException("Data undangan tidak valid."))
 
+            val inviteAdminCount = (inviteSnap.getLong("adminCount") ?: 1L).toInt()
+            if (targetRole == MemberRole.ADMIN && inviteAdminCount >= 10) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Kuota Admin untuk tim ini sudah penuh (maksimal 10 Admin). Silakan daftar / masuk sebagai Anggota."
+                    )
+                )
+            }
+
             currentPath = "workspaces/$workspaceId"
             val wsRef = db.collection("workspaces").document(workspaceId)
-            // First check if user is already a member; if not, append own UID via FieldValue.arrayUnion
             val existingWs = try {
                 wsRef.get().await()
             } catch (_: Exception) {
@@ -278,6 +313,19 @@ class OvertimeRepository(
             }
 
             val updatedWs = wsRef.get().await()
+            val adminUids = (updatedWs.get("adminUids") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.distinct()
+                .orEmpty()
+
+            if (targetRole == MemberRole.ADMIN && uid !in adminUids && adminUids.size >= 10) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Kuota Admin untuk tim ini sudah penuh (maksimal 10 Admin). Silakan daftar / masuk sebagai Anggota."
+                    )
+                )
+            }
+
             val memberUids = (updatedWs.get("memberUids") as? List<*>)
                 ?.mapNotNull { it as? String }
                 ?.distinct()
@@ -292,6 +340,9 @@ class OvertimeRepository(
                 null
             }
 
+            val pinHash = OvertimeTimeUtils.sha256Hex(cleanPin)
+
+            val pendingApproval: Boolean
             if (existingMember == null || !existingMember.exists()) {
                 val memberPayload = mapOf(
                     "workspaceId" to workspaceId,
@@ -299,25 +350,55 @@ class OvertimeRepository(
                     "fullName" to cleanName,
                     "division" to cleanDiv,
                     "role" to MemberRole.MEMBER.name,
-                    "pinHash" to OvertimeTimeUtils.sha256Hex(cleanPin),
-                    "active" to true,
+                    "requestedRole" to targetRole.name,
+                    "membershipStatus" to MembershipStatus.PENDING.name,
+                    "pinHash" to pinHash,
+                    "active" to false,
                     "memberUids" to memberUids,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 memberRef.set(memberPayload).await()
+                pendingApproval = true
             } else {
-                memberRef.update(
-                    mapOf(
-                        "fullName" to cleanName,
-                        "division" to cleanDiv,
-                        "pinHash" to OvertimeTimeUtils.sha256Hex(cleanPin),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+                val existingStatus = MembershipStatus.fromRaw(existingMember.getString("membershipStatus"))
+                if (existingStatus == MembershipStatus.REJECTED) {
+                    memberRef.update(
+                        mapOf(
+                            "fullName" to cleanName,
+                            "division" to cleanDiv,
+                            "pinHash" to pinHash,
+                            "role" to MemberRole.MEMBER.name,
+                            "requestedRole" to targetRole.name,
+                            "membershipStatus" to MembershipStatus.PENDING.name,
+                            "active" to false,
+                            "reviewedByUid" to null,
+                            "reviewedByName" to null,
+                            "rejectionReason" to null,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                    pendingApproval = true
+                } else {
+                    memberRef.update(
+                        mapOf(
+                            "fullName" to cleanName,
+                            "division" to cleanDiv,
+                            "pinHash" to pinHash,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                    pendingApproval = existingStatus == MembershipStatus.PENDING
+                }
             }
 
-            Result.success(workspaceId)
+            Result.success(
+                JoinWorkspaceOutcome(
+                    workspaceId = workspaceId,
+                    pendingApproval = pendingApproval,
+                    requestedRole = targetRole
+                )
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -373,7 +454,112 @@ class OvertimeRepository(
         }
     }
 
-    // --- MULTI-ADMIN ROLE MANAGEMENT (5 TO 10 ADMINS, MAX 10) ---
+    // --- ONBOARDING APPROVAL FOR PENDING MEMBERS & CANDIDATE ADMINS (MAX 10 ADMINS) ---
+
+    suspend fun approvePendingMember(
+        workspace: Workspace,
+        targetMember: WorkspaceMember,
+        approveAsAdmin: Boolean,
+        adminName: String
+    ): Result<Unit> {
+        val path = "workspaces/${workspace.id}/members/${targetMember.id}"
+        return try {
+            val uid = requireUserId()
+            if (uid !in workspace.adminUids) {
+                return Result.failure(IllegalStateException("Hanya Admin aktif yang dapat menyetujui anggota baru."))
+            }
+
+            val wsRef = db.collection("workspaces").document(workspace.id)
+            if (approveAsAdmin) {
+                val currentAdmins = workspace.adminUids.distinct().toMutableList()
+                if (targetMember.id !in currentAdmins) {
+                    if (currentAdmins.size >= 10) {
+                        return Result.failure(
+                            IllegalStateException(
+                                "Kuota Admin sudah mencapai batas maksimal 10 Admin. Setujui sebagai Anggota atau cabut akses Admin lain terlebih dahulu."
+                            )
+                        )
+                    }
+                    currentAdmins.add(targetMember.id)
+                }
+                wsRef.update(
+                    mapOf(
+                        "adminUids" to currentAdmins.take(10),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+
+                if (workspace.joinCode.isNotBlank()) {
+                    db.collection("workspaceInvites").document(workspace.joinCode)
+                        .update(mapOf("adminCount" to currentAdmins.size.coerceAtMost(10).toLong()))
+                        .await()
+                }
+            }
+
+            val finalRole = if (approveAsAdmin) MemberRole.ADMIN.name else MemberRole.MEMBER.name
+            wsRef.collection("members").document(targetMember.id).update(
+                mapOf(
+                    "membershipStatus" to MembershipStatus.APPROVED.name,
+                    "active" to true,
+                    "role" to finalRole,
+                    "reviewedByUid" to uid,
+                    "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                    "rejectionReason" to null,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun rejectPendingMember(
+        workspace: Workspace,
+        targetMember: WorkspaceMember,
+        adminName: String,
+        reason: String
+    ): Result<Unit> {
+        val cleanReason = reason.trim()
+        if (cleanReason.length !in 1..300) {
+            return Result.failure(IllegalArgumentException("Alasan penolakan wajib diisi (1–300 karakter)."))
+        }
+        val path = "workspaces/${workspace.id}/members/${targetMember.id}"
+        return try {
+            val uid = requireUserId()
+            if (uid !in workspace.adminUids) {
+                return Result.failure(IllegalStateException("Hanya Admin aktif yang dapat menolak permintaan bergabung."))
+            }
+
+            db.collection("workspaces").document(workspace.id)
+                .collection("members").document(targetMember.id)
+                .update(
+                    mapOf(
+                        "membershipStatus" to MembershipStatus.REJECTED.name,
+                        "active" to false,
+                        "role" to MemberRole.MEMBER.name,
+                        "reviewedByUid" to uid,
+                        "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                        "rejectionReason" to cleanReason,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- MULTI-ADMIN ROLE MANAGEMENT (MAX 10 ADMINS) ---
 
     suspend fun toggleMemberAdminRole(
         workspace: Workspace,
@@ -390,7 +576,7 @@ class OvertimeRepository(
                 return Result.failure(IllegalStateException("Hanya Admin Utama yang dapat mengatur peran Admin."))
             }
 
-            val currentAdmins = workspace.adminUids.toMutableList()
+            val currentAdmins = workspace.adminUids.distinct().toMutableList()
             val newRole = if (promoteToAdmin) {
                 if (member.id !in currentAdmins && currentAdmins.size >= 10) {
                     return Result.failure(IllegalArgumentException("Batas maksimal 10 Admin per tim telah tercapai."))
@@ -402,18 +588,24 @@ class OvertimeRepository(
                 MemberRole.MEMBER
             }
 
-            // Ensure owner always remains in adminUids
             if (workspace.ownerUid !in currentAdmins) {
                 currentAdmins.add(0, workspace.ownerUid)
             }
+            val finalAdmins = currentAdmins.take(10)
 
             val wsRef = db.collection("workspaces").document(workspace.id)
             wsRef.update(
                 mapOf(
-                    "adminUids" to currentAdmins.take(10),
+                    "adminUids" to finalAdmins,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+
+            if (workspace.joinCode.isNotBlank()) {
+                db.collection("workspaceInvites").document(workspace.joinCode)
+                    .update(mapOf("adminCount" to finalAdmins.size.toLong()))
+                    .await()
+            }
 
             wsRef.collection("members").document(member.id).update(
                 mapOf(
@@ -422,6 +614,46 @@ class OvertimeRepository(
                 )
             ).await()
 
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- OPTIONAL OVERTIME RATE CONFIGURATION (SWITCH ON/OFF + FLAT & TIERED) ---
+
+    suspend fun updateWorkspaceRateSettings(
+        workspaceId: String,
+        rateEnabled: Boolean,
+        rateMode: OvertimeRateMode,
+        defaultHourlyRate: Long,
+        tier1HourlyRate: Long,
+        tier2HourlyRate: Long,
+        tier3PlusHourlyRate: Long
+    ): Result<Unit> {
+        val rates = listOf(defaultHourlyRate, tier1HourlyRate, tier2HourlyRate, tier3PlusHourlyRate)
+        if (rates.any { it !in 0L..100_000_000L }) {
+            return Result.failure(IllegalArgumentException("Tarif lembur harus antara Rp 0 hingga Rp 100.000.000/jam."))
+        }
+        val path = "workspaces/$workspaceId"
+        return try {
+            requireUserId()
+            db.collection("workspaces").document(workspaceId)
+                .update(
+                    mapOf(
+                        "rateEnabled" to rateEnabled,
+                        "rateMode" to rateMode.name,
+                        "defaultHourlyRate" to defaultHourlyRate,
+                        "tier1HourlyRate" to tier1HourlyRate,
+                        "tier2HourlyRate" to tier2HourlyRate,
+                        "tier3PlusHourlyRate" to tier3PlusHourlyRate,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -538,7 +770,7 @@ class OvertimeRepository(
         }
     }
 
-    // --- OVERTIME SUBMISSION, EDIT, CANCEL & ADMIN APPROVAL ---
+    // --- OVERTIME SUBMISSION, EDIT, CANCEL & REAL-TIME ADMIN APPROVAL ---
 
     suspend fun submitOvertimeEntry(
         workspace: Workspace,
@@ -548,6 +780,9 @@ class OvertimeRepository(
         endTime: String,
         notes: String
     ): Result<Unit> {
+        if (!member.isApprovedMember) {
+            return Result.failure(IllegalStateException("Keanggotaan Anda masih menunggu persetujuan Admin."))
+        }
         val cleanNotes = notes.trim()
         if (cleanNotes.length !in 1..500) {
             return Result.failure(IllegalArgumentException("Keterangan tugas lembur wajib diisi (1–500 karakter)."))
@@ -567,6 +802,7 @@ class OvertimeRepository(
                 "memberId" to member.id,
                 "memberName" to member.fullName,
                 "memberDivision" to member.division,
+                "submitterRole" to member.role,
                 "dateIso" to dateIso,
                 "startTime" to startTime,
                 "endTime" to endTime,
@@ -652,15 +888,20 @@ class OvertimeRepository(
     }
 
     suspend fun approveOvertimeEntry(
-        workspaceId: String,
-        entryId: String,
+        workspace: Workspace,
+        entry: OvertimeEntry,
         adminName: String
     ): Result<Unit> {
-        val path = "workspaces/$workspaceId/overtimeEntries/$entryId"
+        val path = "workspaces/${workspace.id}/overtimeEntries/${entry.id}"
         return try {
             val uid = requireUserId()
-            db.collection("workspaces").document(workspaceId)
-                .collection("overtimeEntries").document(entryId)
+            if (workspace.adminUids.size > 1 && !workspace.demoMode && entry.userId == uid) {
+                return Result.failure(
+                    IllegalStateException("Pengajuan lembur Admin harus disetujui oleh Admin lain dalam tim ini.")
+                )
+            }
+            db.collection("workspaces").document(workspace.id)
+                .collection("overtimeEntries").document(entry.id)
                 .update(
                     mapOf(
                         "status" to OvertimeStatus.APPROVED.name,
@@ -681,8 +922,8 @@ class OvertimeRepository(
     }
 
     suspend fun rejectOvertimeEntry(
-        workspaceId: String,
-        entryId: String,
+        workspace: Workspace,
+        entry: OvertimeEntry,
         adminName: String,
         reason: String
     ): Result<Unit> {
@@ -690,11 +931,16 @@ class OvertimeRepository(
         if (cleanReason.length !in 1..300) {
             return Result.failure(IllegalArgumentException("Alasan penolakan wajib diisi (1–300 karakter)."))
         }
-        val path = "workspaces/$workspaceId/overtimeEntries/$entryId"
+        val path = "workspaces/${workspace.id}/overtimeEntries/${entry.id}"
         return try {
             val uid = requireUserId()
-            db.collection("workspaces").document(workspaceId)
-                .collection("overtimeEntries").document(entryId)
+            if (workspace.adminUids.size > 1 && !workspace.demoMode && entry.userId == uid) {
+                return Result.failure(
+                    IllegalStateException("Pengajuan lembur Admin harus diproses oleh Admin lain dalam tim ini.")
+                )
+            }
+            db.collection("workspaces").document(workspace.id)
+                .collection("overtimeEntries").document(entry.id)
                 .update(
                     mapOf(
                         "status" to OvertimeStatus.REJECTED.name,
@@ -737,6 +983,12 @@ class OvertimeRepository(
                 "memberUids" to listOf(uid),
                 "demoMode" to true,
                 "webPortalUrl" to webPortalUrl,
+                "rateEnabled" to false,
+                "rateMode" to OvertimeRateMode.FLAT.name,
+                "defaultHourlyRate" to 0L,
+                "tier1HourlyRate" to 0L,
+                "tier2HourlyRate" to 0L,
+                "tier3PlusHourlyRate" to 0L,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -749,11 +1001,11 @@ class OvertimeRepository(
                     "workspaceName" to teamName,
                     "joinCode" to joinCode,
                     "ownerUid" to uid,
+                    "adminCount" to demoAdminIds.size.toLong(),
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             ).await()
 
-            // Seed 5 Admins (including current user as Primary Admin) + 5 Members
             data class DemoPerson(val id: String, val name: String, val div: String, val role: MemberRole)
             val roster = listOf(
                 DemoPerson(uid, ownerDisplayName, "HR & Operasional", MemberRole.PRIMARY_ADMIN),
@@ -782,6 +1034,8 @@ class OvertimeRepository(
                         "fullName" to person.name,
                         "division" to person.div,
                         "role" to person.role.name,
+                        "requestedRole" to person.role.name,
+                        "membershipStatus" to MembershipStatus.APPROVED.name,
                         "pinHash" to defaultPinHash,
                         "active" to true,
                         "memberUids" to listOf(uid),
@@ -791,7 +1045,6 @@ class OvertimeRepository(
                 )
             }
 
-            // Seed 12 realistic overtime records (Approved, Pending, Rejected + cross-midnight shifts)
             data class DemoOvertime(
                 val personIdx: Int,
                 val daysAgo: Int,
@@ -804,19 +1057,15 @@ class OvertimeRepository(
             )
 
             val demoEntries = listOf(
-                // Pending entries ready for 1-click Admin Approval testing
                 DemoOvertime(5, 0, "18:00", "21:30", "Migrasi API pembayaran & uji beban server", OvertimeStatus.PENDING),
                 DemoOvertime(6, 0, "22:00", "02:00", "Deploy rilis portal web iOS lintas tengah malam", OvertimeStatus.PENDING),
                 DemoOvertime(7, 1, "17:30", "20:00", "Regression testing modul rekap bulanan", OvertimeStatus.PENDING),
                 DemoOvertime(0, 1, "18:00", "20:30", "Finalisasi audit jam kerja & jadwal shift tim", OvertimeStatus.PENDING),
-                // Approved entries this week
                 DemoOvertime(0, 2, "17:00", "21:00", "Rekonsiliasi payroll lembur bulan berjalan", OvertimeStatus.APPROVED, "Budi Santoso"),
                 DemoOvertime(5, 2, "17:30", "21:30", "Optimasi query database Firestore produksi", OvertimeStatus.APPROVED, "Budi Santoso"),
                 DemoOvertime(8, 3, "21:30", "01:30", "Maintenance sertifikat SSL & backup cluster malam", OvertimeStatus.APPROVED, "Nadia Putri"),
                 DemoOvertime(6, 4, "18:00", "21:00", "Perbaikan tampilan responsif Safari iOS", OvertimeStatus.APPROVED, "Dimas Prasetyo"),
-                // Rejected entry with clear admin note
                 DemoOvertime(9, 2, "17:00", "19:00", "Follow up tiket pelanggan reguler", OvertimeStatus.REJECTED, "Rina Kusuma", "Masuk jam kerja shift sore, mohon lampirkan nomor tiket eskalasi"),
-                // Approved earlier this month & previous month for Monthly/Yearly stats
                 DemoOvertime(0, 10, "17:30", "21:00", "Penyusunan laporan evaluasi SDM kuartalan", OvertimeStatus.APPROVED, "Rina Kusuma"),
                 DemoOvertime(7, 12, "18:00", "22:00", "Uji performa release v2.3 pra-produksi", OvertimeStatus.APPROVED, "Dimas Prasetyo"),
                 DemoOvertime(8, 35, "22:00", "02:30", "Upgrade infrastruktur server bulan lalu", OvertimeStatus.APPROVED, "Budi Santoso")
@@ -832,6 +1081,7 @@ class OvertimeRepository(
                     "memberId" to person.id,
                     "memberName" to person.name,
                     "memberDivision" to person.div,
+                    "submitterRole" to person.role.name,
                     "dateIso" to OvertimeTimeUtils.daysAgoIso(item.daysAgo),
                     "startTime" to item.start,
                     "endTime" to item.end,
@@ -868,7 +1118,9 @@ class OvertimeRepository(
                     adminUids = demoAdminIds,
                     memberUids = listOf(uid),
                     demoMode = true,
-                    webPortalUrl = webPortalUrl
+                    webPortalUrl = webPortalUrl,
+                    rateEnabled = false,
+                    rateMode = OvertimeRateMode.FLAT.name
                 )
             )
         } catch (e: CancellationException) {

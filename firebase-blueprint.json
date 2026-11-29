@@ -2,7 +2,7 @@
   "entities": {
     "WorkspaceInvite": {
       "title": "WorkspaceInvite",
-      "description": "Maps a unique team invite code (e.g. LMB-XXXXXX) to a workspace ID for secure single-document lookup.",
+      "description": "Maps a unique team invite code (e.g. LMB-XXXXXX) to a workspace ID for secure single-document lookup and admin quota pre-check.",
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -21,6 +21,10 @@
           "type": "string",
           "description": "Firebase Auth UID of the primary admin who created the workspace."
         },
+        "adminCount": {
+          "type": "integer",
+          "description": "Current number of active admins in the workspace (1 to 10)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -31,7 +35,7 @@
     },
     "Workspace": {
       "title": "Workspace",
-      "description": "A team or company workspace supporting up to 10 admins and real-time overtime tracking.",
+      "description": "A team or company workspace supporting up to 10 admins, unlimited members, optional flat/tiered overtime rates, and real-time overtime tracking.",
       "type": "object",
       "properties": {
         "name": {
@@ -52,7 +56,7 @@
         },
         "memberUids": {
           "type": "array",
-          "description": "Bounded list of workspace member Auth UIDs (up to 200)."
+          "description": "List of workspace member Auth UIDs (unlimited regular members, bounded by Firestore document safety limit)."
         },
         "demoMode": {
           "type": "boolean",
@@ -62,9 +66,30 @@
           "type": "string",
           "description": "Optional shareable responsive web portal link for iOS/Desktop access."
         },
+        "rateEnabled": {
+          "type": "boolean",
+          "description": "Switch toggling optional overtime wage calculation On/Off."
+        },
+        "rateMode": {
+          "type": "string",
+          "enum": ["FLAT", "TIERED"],
+          "description": "Overtime rate mode: FLAT (tarif rata per jam) or TIERED (tarif bertingkat jam ke-1, ke-2, ke-3+)."
+        },
         "defaultHourlyRate": {
           "type": "integer",
-          "description": "Optional default team overtime hourly rate in Rupiah (0 or omitted means disabled)."
+          "description": "Mode A flat hourly overtime rate in Rupiah (0 means unset)."
+        },
+        "tier1HourlyRate": {
+          "type": "integer",
+          "description": "Mode B tiered rate for Hour 1 in Rupiah."
+        },
+        "tier2HourlyRate": {
+          "type": "integer",
+          "description": "Mode B tiered rate for Hour 2 in Rupiah."
+        },
+        "tier3PlusHourlyRate": {
+          "type": "integer",
+          "description": "Mode B tiered rate for Hour 3 and beyond in Rupiah."
         },
         "createdAt": {
           "type": "string",
@@ -81,7 +106,7 @@
     },
     "WorkspaceMember": {
       "title": "WorkspaceMember",
-      "description": "Profile and role record for a member or admin inside a workspace.",
+      "description": "Profile, role, approval status, and optional rate record for a member or admin inside a workspace.",
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -103,19 +128,41 @@
         "role": {
           "type": "string",
           "enum": ["PRIMARY_ADMIN", "ADMIN", "MEMBER"],
-          "description": "Workspace role."
+          "description": "Active workspace role."
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["PRIMARY_ADMIN", "ADMIN", "MEMBER"],
+          "description": "Requested role when joining via invite code."
+        },
+        "membershipStatus": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "description": "Real-time onboarding approval status."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "description": "Optional Auth UID of Admin who approved or rejected membership."
+        },
+        "reviewedByName": {
+          "type": "string",
+          "description": "Optional display name of Admin who approved or rejected membership."
+        },
+        "rejectionReason": {
+          "type": "string",
+          "description": "Optional reason when membership request is rejected."
         },
         "pinHash": {
           "type": "string",
-          "description": "SHA-256 hash of optional 4-6 digit member PIN for cross-device/iOS verification."
+          "description": "SHA-256 hash of optional 4-6 digit member PIN."
         },
         "active": {
           "type": "boolean",
-          "description": "Whether the member is active in the workspace."
+          "description": "Whether the member is active/approved in the workspace."
         },
         "hourlyRate": {
           "type": "integer",
-          "description": "Optional member-specific overtime hourly rate in Rupiah (0 or omitted falls back to workspace default)."
+          "description": "Optional member-specific flat overtime hourly rate in Rupiah."
         },
         "memberUids": {
           "type": "array",
@@ -158,6 +205,11 @@
         "memberDivision": {
           "type": "string",
           "description": "Denormalized employee division/position."
+        },
+        "submitterRole": {
+          "type": "string",
+          "enum": ["PRIMARY_ADMIN", "ADMIN", "MEMBER"],
+          "description": "Role of the submitter at submission time."
         },
         "dateIso": {
           "type": "string",
@@ -226,19 +278,19 @@
   "firestore": {
     "/workspaceInvites/{joinCode}": {
       "schema": { "$ref": "#/entities/WorkspaceInvite" },
-      "description": "Single-document lookup mapping invite code to workspace metadata."
+      "description": "Single-document lookup mapping invite code to workspace metadata and admin count."
     },
     "/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/Workspace" },
-      "description": "Team/company workspaces with multi-admin RBAC (up to 10 admins)."
+      "description": "Team/company workspaces with multi-admin RBAC (strictly max 10 admins, unlimited members) and optional flat/tiered rates."
     },
     "/workspaces/{workspaceId}/members/{memberId}": {
       "schema": { "$ref": "#/entities/WorkspaceMember" },
-      "description": "Workspace member profiles, divisions, roles, and PIN hashes."
+      "description": "Workspace member profiles, divisions, roles, approval status, and PIN hashes."
     },
     "/workspaces/{workspaceId}/overtimeEntries/{entryId}": {
       "schema": { "$ref": "#/entities/OvertimeEntry" },
-      "description": "Overtime entries submitted by team members and reviewed by admins."
+      "description": "Overtime entries submitted by team members or admins and reviewed in real time by admins."
     }
   }
 }

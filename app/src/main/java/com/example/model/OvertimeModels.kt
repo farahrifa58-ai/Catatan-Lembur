@@ -21,6 +21,29 @@ enum class MemberRole(val label: String) {
     }
 }
 
+enum class MembershipStatus(val label: String) {
+    PENDING("Menunggu Persetujuan"),
+    APPROVED("Disetujui"),
+    REJECTED("Ditolak");
+
+    companion object {
+        fun fromRaw(raw: String?): MembershipStatus {
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: APPROVED
+        }
+    }
+}
+
+enum class OvertimeRateMode(val label: String) {
+    FLAT("Tarif Rata per Jam"),
+    TIERED("Tarif Bertingkat per Jam");
+
+    companion object {
+        fun fromRaw(raw: String?): OvertimeRateMode {
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: FLAT
+        }
+    }
+}
+
 enum class OvertimeStatus(val label: String) {
     PENDING("Menunggu Persetujuan"),
     APPROVED("Disetujui"),
@@ -34,9 +57,10 @@ enum class OvertimeStatus(val label: String) {
 }
 
 enum class RecapPeriod(val label: String) {
-    THIS_WEEK("Minggu Ini"),
-    THIS_MONTH("Bulan Ini"),
-    CUSTOM_MONTH("Pilih Bulan"),
+    TODAY("Hari Ini"),
+    SPECIFIC_DATE("Pilih Tanggal"),
+    THIS_WEEK("Mingguan"),
+    CUSTOM_MONTH("Bulanan"),
     ALL_TIME("Semua Waktu")
 }
 
@@ -60,6 +84,7 @@ data class WorkspaceInvite(
     val workspaceName: String = "",
     val joinCode: String = "",
     val ownerUid: String = "",
+    val adminCount: Long = 1L,
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 
@@ -74,10 +99,24 @@ data class Workspace(
     val memberUids: List<String> = emptyList(),
     val demoMode: Boolean = false,
     val webPortalUrl: String? = null,
+    val rateEnabled: Boolean = false,
+    val rateMode: String = OvertimeRateMode.FLAT.name,
     val defaultHourlyRate: Long = 0L,
+    val tier1HourlyRate: Long = 0L,
+    val tier2HourlyRate: Long = 0L,
+    val tier3PlusHourlyRate: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    val parsedRateMode: OvertimeRateMode
+        get() = OvertimeRateMode.fromRaw(rateMode)
+
+    val hasAnyConfiguredRate: Boolean
+        get() = when (parsedRateMode) {
+            OvertimeRateMode.FLAT -> defaultHourlyRate > 0L
+            OvertimeRateMode.TIERED -> tier1HourlyRate > 0L || tier2HourlyRate > 0L || tier3PlusHourlyRate > 0L
+        }
+}
 
 @Keep
 @IgnoreExtraProperties
@@ -88,6 +127,11 @@ data class WorkspaceMember(
     val fullName: String = "",
     val division: String = "",
     val role: String = MemberRole.MEMBER.name,
+    val requestedRole: String = MemberRole.MEMBER.name,
+    val membershipStatus: String = MembershipStatus.APPROVED.name,
+    val reviewedByUid: String? = null,
+    val reviewedByName: String? = null,
+    val rejectionReason: String? = null,
     val pinHash: String = "",
     val active: Boolean = true,
     val hourlyRate: Long = 0L,
@@ -97,6 +141,15 @@ data class WorkspaceMember(
 ) {
     val parsedRole: MemberRole
         get() = MemberRole.fromRaw(role)
+
+    val parsedRequestedRole: MemberRole
+        get() = MemberRole.fromRaw(requestedRole)
+
+    val parsedMembershipStatus: MembershipStatus
+        get() = MembershipStatus.fromRaw(membershipStatus)
+
+    val isApprovedMember: Boolean
+        get() = parsedMembershipStatus == MembershipStatus.APPROVED
 
     val hasPin: Boolean
         get() = pinHash.isNotBlank()
@@ -119,6 +172,7 @@ data class OvertimeEntry(
     val memberId: String = "",
     val memberName: String = "",
     val memberDivision: String = "",
+    val submitterRole: String? = null,
     val dateIso: String = "",
     val startTime: String = "",
     val endTime: String = "",
@@ -136,6 +190,9 @@ data class OvertimeEntry(
 ) {
     val parsedStatus: OvertimeStatus
         get() = OvertimeStatus.fromRaw(status)
+
+    val parsedSubmitterRole: MemberRole
+        get() = MemberRole.fromRaw(submitterRole)
 }
 
 data class MemberOvertimeSummary(

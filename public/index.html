@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1E3A8A" />
+  <title>Catat Lembur — Portal Tim Real-Time (iOS & Web)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F4F6FA;
+      --surface: #FFFFFF;
+      --surface-alt: #EDF1F8;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --border: #E2E8F0;
+      --primary: #2563EB;
+      --primary-deep: #1E3A8A;
+      --primary-soft: #DBEAFE;
+      --on-primary-soft: #1E3A8A;
+      --approved: #10B981;
+      --approved-bg: #D1FAE5;
+      --approved-fg: #065F46;
+      --pending: #F59E0B;
+      --pending-bg: #FEF3C7;
+      --pending-fg: #92400E;
+      --rejected: #EF4444;
+      --rejected-bg: #FEE2E2;
+      --rejected-fg: #991B1B;
+      --wa-green: #15803D;
+      --shadow-neu: 0 10px 26px rgba(15, 23, 42, 0.06), -4px -4px 12px rgba(255, 255, 255, 0.85);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #11151E;
+      --surface: #181E2B;
+      --surface-alt: #212A3B;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --border: #2A3447;
+      --primary: #3B82F6;
+      --primary-deep: #1E3A8A;
+      --primary-soft: #1E335A;
+      --on-primary-soft: #DBEAFE;
+      --approved: #34D399;
+      --approved-bg: #0D3B2E;
+      --approved-fg: #A7F3D0;
+      --pending: #FBBF24;
+      --pending-bg: #3D2B0D;
+      --pending-fg: #FDE68A;
+      --rejected: #F87171;
+      --rejected-bg: #451A1E;
+      --rejected-fg: #FECACA;
+      --shadow-neu: none;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Top Royal Indigo Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(125deg, #1E3A8A, #2563EB);
+      color: #FFFFFF;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 6px 20px rgba(30, 58, 138, 0.22);
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-title { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+    .topbar-sub { font-size: 0.78rem; color: #DBEAFE; margin: 2px 0 0; }
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.12);
+      color: #FFFFFF;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .icon-btn:active { transform: scale(0.97); }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+    }
+
+    /* Soft Neumorphism Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-neu);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-soft-primary {
+      background: var(--primary-soft);
+      color: var(--on-primary-soft);
+      border-color: rgba(37, 99, 235, 0.28);
+    }
+    .card-approved {
+      background: var(--approved-bg);
+      color: var(--approved-fg);
+      border-color: rgba(16, 185, 129, 0.28);
+    }
+    .card-pending {
+      background: var(--pending-bg);
+      color: var(--pending-fg);
+      border-color: rgba(245, 158, 11, 0.28);
+    }
+    .card-rejected {
+      background: var(--rejected-bg);
+      color: var(--rejected-fg);
+      border-color: rgba(239, 68, 68, 0.28);
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-approved { background: var(--approved-bg); color: var(--approved-fg); }
+    .badge-pending { background: var(--pending-bg); color: var(--pending-fg); }
+    .badge-rejected { background: var(--rejected-bg); color: var(--rejected-fg); }
+    .badge-primary { background: var(--primary-soft); color: var(--on-primary-soft); }
+    .badge-neutral { background: var(--surface-alt); color: var(--text-muted); }
+
+    /* Buttons */
+    .btn {
+      min-height: 46px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 10px 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #1E3A8A, #2563EB);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+    }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--primary);
+      border-color: var(--border);
+    }
+    .btn-success { background: var(--approved); color: #FFFFFF; }
+    .btn-danger { background: var(--rejected); color: #FFFFFF; }
+    .btn-danger-outline { background: transparent; color: var(--rejected); border-color: rgba(239, 68, 68, 0.45); }
+    .btn-wa { background: var(--wa-green); color: #FFFFFF; }
+    .btn-sm { min-height: 38px; padding: 6px 12px; font-size: 0.8rem; }
+    .btn-block { width: 100%; }
+
+    /* Forms */
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .input, select, textarea {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 16px; /* Prevents iOS Safari auto-zoom */
+      outline: none;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    .input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    /* Grids & Flex Helpers */
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-wrap { flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+    /* Chips */
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .chip {
+      min-height: 38px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary-soft);
+      color: var(--on-primary-soft);
+      border-color: var(--primary);
+    }
+
+    /* Bottom Mobile / Desktop Tab Navigation */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: space-around;
+      gap: 4px;
+      box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+    }
+    .nav-btn {
+      flex: 1;
+      max-width: 160px;
+      min-height: 50px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 12px;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      position: relative;
+    }
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .nav-badge {
+      position: absolute;
+      top: 4px;
+      right: 22%;
+      background: var(--rejected);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Switch */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-input { display: none; }
+    .switch-track {
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--border);
+      position: relative;
+      transition: background 0.2s;
+    }
+    .switch-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .switch-input:checked + .switch-track { background: var(--primary); }
+    .switch-input:checked + .switch-track .switch-thumb { transform: translateX(20px); }
+
+    /* Modals & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; }
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .toast {
+      position: fixed;
+      top: calc(74px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.24);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--text); }
+
+    /* Print A4 Sheet */
+    #print-area { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: #FFFFFF !important; color: #0F172A !important; }
+      #app-shell, .modal-backdrop, .toast { display: none !important; }
+      #print-area { display: block !important; font-family: 'Plus Jakarta Sans', sans-serif; color: #0F172A; }
+      .print-kop {
+        background: #1E3A8A !important;
+        color: #FFFFFF !important;
+        padding: 14px 16px;
+        border-radius: 8px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-kop h1 { margin: 0; font-size: 16pt; }
+      .print-kop p { margin: 4px 0 0; font-size: 9pt; color: #DBEAFE; }
+      .print-section { margin-top: 14px; font-size: 10.5pt; font-weight: 700; }
+      .print-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8.2pt; }
+      .print-table th {
+        background: #E2E8F0 !important;
+        color: #0F172A;
+        padding: 6px 5px;
+        border: 1px solid #CBD5E1;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-table td { padding: 5px; border: 1px solid #CBD5E1; vertical-align: top; }
+      .print-sum td {
+        background: #EFF6FF !important;
+        font-weight: 700;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-signs {
+        margin-top: 28px;
+        display: flex;
+        justify-content: space-between;
+        page-break-inside: avoid;
+      }
+      .print-sign-box { width: 42%; text-align: center; font-size: 8.5pt; }
+      .print-sign-space { height: 54px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <div id="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1 class="topbar-title" id="header-title">Catat Lembur</h1>
+          <p class="topbar-sub" id="header-sub">Portal Web Real-Time • Terhubung iOS & Android</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="btn-toggle-theme" title="Ubah Tema Terang / Gelap">🌓 Tema</button>
+          <button class="icon-btn hidden" id="btn-switch-ws">⇄ Ganti Tim</button>
+          <button class="icon-btn hidden" id="btn-signout">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" id="main-content">
+      <div class="card" style="text-align:center; padding:32px;">
+        <p style="margin:0; color:var(--text-muted);">Memuat sesi Firebase...</p>
+      </div>
+    </main>
+
+    <nav class="bottom-nav hidden" id="bottom-nav"></nav>
+  </div>
+
+  <!-- Dedicated Modal Container -->
+  <div id="modal-root" class="hidden"></div>
+
+  <!-- Dedicated A4 Print Container -->
+  <section id="print-area"></section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+    import {
+      initializeFirestore,
+      doc,
+      collection,
+      query,
+      where,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      arrayUnion,
+      serverTimestamp,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCdl_Fra9WmL65DmTXlNlVIn_NQavEFJow",
+      authDomain: "gen-lang-client-0831362450.firebaseapp.com",
+      projectId: "gen-lang-client-0831362450",
+      storageBucket: "gen-lang-client-0831362450.firebasestorage.app",
+      messagingSenderId: "492187046073",
+      appId: "1:492187046073:android:ad0544194693faff668b68"
+    };
+    const DATABASE_ID = "ai-studio-android-catatanl-1e1fbdbf-7435-42d0-99df-98c42453f136";
+    const WEB_PORTAL_BASE = "https://gen-lang-client-0831362450.web.app";
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = initializeFirestore(app, {}, DATABASE_ID);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
+
+    // Handle redirect result if iOS Safari fell back to signInWithRedirect
+    getRedirectResult(auth).catch((err) => {
+      console.warn("Redirect login info:", err);
+    });
+
+    // --- THEME ---
+    const savedTheme = localStorage.getItem("catat_lembur_theme");
+    const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    let currentTheme = savedTheme || (systemDark ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", currentTheme);
+
+    document.getElementById("btn-toggle-theme").addEventListener("click", () => {
+      currentTheme = currentTheme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", currentTheme);
+      localStorage.setItem("catat_lembur_theme", currentTheme);
+    });
+
+    // --- STATE ---
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialCodeFromUrl = (urlParams.get("code") || "").trim().toUpperCase();
+
+    const state = {
+      authResolved: false,
+      user: null,
+      workspaces: [],
+      selectedWorkspaceId: localStorage.getItem("catat_lembur_ws") || null,
+      showSetup: false,
+      members: [],
+      entries: [],
+      tab: "DASHBOARD",
+      approvalSubTab: "OVERTIME",
+      dashboardStatusFilter: "ALL",
+      recapPeriod: "CUSTOM_MONTH",
+      recapDateIso: todayIso(),
+      recapWeekOffset: -1,
+      recapYearMonth: currentYearMonth(),
+      recapMemberId: "ALL",
+      busy: false,
+      lastPendingCount: -1
+    };
+
+    let unsubWorkspaces = null;
+    let unsubMembers = null;
+    let unsubEntries = null;
+
+    // --- UTILITIES ---
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3600);
+    }
+
+    function todayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function currentYearMonth() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function formatDateId(iso) {
+      if (!iso || iso.length !== 10) return iso || "-";
+      const [y, m, day] = iso.split("-").map(Number);
+      const dt = new Date(y, m - 1, day);
+      const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      return `${days[dt.getDay()]}, ${day} ${months[m - 1]} ${y}`;
+    }
+
+    function formatMonthId(ym) {
+      if (!ym || !ym.includes("-")) return ym;
+      const [y, m] = ym.split("-").map(Number);
+      const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+      return `${months[(m - 1) % 12]} ${y}`;
+    }
+
+    function calculateDuration(start, end) {
+      const [sh, sm] = (start || "").split(":").map(Number);
+      const [eh, em] = (end || "").split(":").map(Number);
+      if ([sh, sm, eh, em].some(Number.isNaN)) return { minutes: 0, overnight: false };
+      const sMin = sh * 60 + sm;
+      const eMin = eh * 60 + em;
+      if (eMin > sMin) return { minutes: eMin - sMin, overnight: false };
+      return { minutes: Math.min(1440, (1440 - sMin) + eMin), overnight: true };
+    }
+
+    function formatDuration(mins) {
+      const m = Math.max(0, Number(mins) || 0);
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      if (h > 0 && r > 0) return `${h} jam ${r} mnt`;
+      if (h > 0) return `${h} jam`;
+      if (r > 0) return `${r} mnt`;
+      return "0 jam";
+    }
+
+    function formatDecimalHours(mins) {
+      return ((Math.max(0, Number(mins) || 0)) / 60).toFixed(2);
+    }
+
+    function formatRupiah(amount) {
+      const n = Math.max(0, Math.round(Number(amount) || 0));
+      return "Rp " + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+
+    function roleLabel(role) {
+      if (role === "PRIMARY_ADMIN") return "Admin Utama";
+      if (role === "ADMIN") return "Admin";
+      return "Anggota";
+    }
+
+    function statusLabel(st) {
+      if (st === "APPROVED") return "Disetujui";
+      if (st === "REJECTED") return "Ditolak";
+      return "Menunggu Persetujuan";
+    }
+
+    function isAdminRole(role) {
+      return role === "PRIMARY_ADMIN" || role === "ADMIN";
+    }
+
+    function calculateEntryPay(mins, ws, member) {
+      if (!ws || !ws.rateEnabled || mins <= 0) return 0;
+      if ((ws.rateMode || "FLAT") === "TIERED") {
+        const m1 = Math.min(mins, 60);
+        const m2 = Math.min(Math.max(0, mins - 60), 60);
+        const m3 = Math.max(0, mins - 120);
+        const p1 = (m1 / 60) * (Number(ws.tier1HourlyRate) || 0);
+        const p2 = (m2 / 60) * (Number(ws.tier2HourlyRate) || 0);
+        const p3 = (m3 / 60) * (Number(ws.tier3PlusHourlyRate) || 0);
+        return Math.round(p1 + p2 + p3);
+      }
+      const flatRate = (member && Number(member.hourlyRate) > 0)
+        ? Number(member.hourlyRate)
+        : (Number(ws.defaultHourlyRate) || 0);
+      return flatRate > 0 ? Math.round((mins / 60) * flatRate) : 0;
+    }
+
+    function describeRateBreakdown(mins, ws, member) {
+      if (!ws || !ws.rateEnabled || mins <= 0) return "-";
+      if ((ws.rateMode || "FLAT") === "TIERED") {
+        const m1 = Math.min(mins, 60);
+        const m2 = Math.min(Math.max(0, mins - 60), 60);
+        const m3 = Math.max(0, mins - 120);
+        const parts = [];
+        if (m1 > 0) parts.push(`J1(${formatDuration(m1)}) @${formatRupiah(ws.tier1HourlyRate || 0)}`);
+        if (m2 > 0) parts.push(`J2(${formatDuration(m2)}) @${formatRupiah(ws.tier2HourlyRate || 0)}`);
+        if (m3 > 0) parts.push(`J3+(${formatDuration(m3)}) @${formatRupiah(ws.tier3PlusHourlyRate || 0)}`);
+        return parts.join(" + ");
+      }
+      const rate = (member && Number(member.hourlyRate) > 0)
+        ? Number(member.hourlyRate)
+        : (Number(ws.defaultHourlyRate) || 0);
+      return rate > 0 ? `Rata ${formatRupiah(rate)}/jam` : "-";
+    }
+
+    function describeRateSummary(ws) {
+      if (!ws || !ws.rateEnabled) return "Mode Jam Murni (Tarif nonaktif)";
+      if ((ws.rateMode || "FLAT") === "TIERED") {
+        return `Bertingkat: J1 ${formatRupiah(ws.tier1HourlyRate || 0)}, J2 ${formatRupiah(ws.tier2HourlyRate || 0)}, J3+ ${formatRupiah(ws.tier3PlusHourlyRate || 0)}`;
+      }
+      return `Rata per Jam: ${formatRupiah(ws.defaultHourlyRate || 0)}/jam`;
+    }
+
+    function isDateInWeekOffset(dateIso, weekOffset) {
+      if (!dateIso || dateIso.length !== 10) return false;
+      const [y, m, d] = dateIso.split("-").map(Number);
+      const target = new Date(y, m - 1, d, 12, 0, 0);
+      const now = new Date();
+      if (weekOffset < 0) {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0);
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+        return target >= start && target <= end;
+      }
+      const dow = now.getDay();
+      const diffToMonday = dow === 0 ? -6 : 1 - dow;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday - weekOffset * 7, 0, 0, 0);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7, 0, 0, 0);
+      return target >= start && target < end;
+    }
+
+    function isDateInCurrentMonth(dateIso) {
+      return (dateIso || "").startsWith(currentYearMonth() + "-");
+    }
+
+    function isDateInCurrentYear(dateIso) {
+      return (dateIso || "").startsWith(String(new Date().getFullYear()) + "-");
+    }
+
+    function matchesRecapPeriod(dateIso) {
+      switch (state.recapPeriod) {
+        case "TODAY": return dateIso === todayIso();
+        case "SPECIFIC_DATE": return dateIso === state.recapDateIso;
+        case "THIS_WEEK": return isDateInWeekOffset(dateIso, state.recapWeekOffset);
+        case "CUSTOM_MONTH": return (dateIso || "").startsWith(state.recapYearMonth + "-");
+        default: return true;
+      }
+    }
+
+    function currentPeriodLabel() {
+      switch (state.recapPeriod) {
+        case "TODAY": return `Hari Ini (${formatDateId(todayIso())})`;
+        case "SPECIFIC_DATE": return formatDateId(state.recapDateIso);
+        case "THIS_WEEK": {
+          if (state.recapWeekOffset < 0) return "7 Hari Terakhir";
+          if (state.recapWeekOffset === 0) return "Minggu Ini";
+          if (state.recapWeekOffset === 1) return "Minggu Lalu";
+          return `${state.recapWeekOffset} Minggu Lalu`;
+        }
+        case "CUSTOM_MONTH": return formatMonthId(state.recapYearMonth);
+        default: return "Semua Waktu";
+      }
+    }
+
+    async function sha256Hex(str) {
+      const clean = (str || "").trim();
+      if (!clean) return "";
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clean));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function generateId(prefix) {
+      const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+      let out = "";
+      for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return `${prefix}_${out}`;
+    }
+
+    function generateJoinCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return `LMB-${out}`;
+    }
+
+    function activeWorkspace() {
+      if (!state.workspaces.length) return null;
+      return state.workspaces.find(w => w.id === state.selectedWorkspaceId) || state.workspaces[0];
+    }
+
+    function activeMember(ws) {
+      if (!ws || !state.user) return null;
+      return state.members.find(m => m.id === state.user.uid || m.userId === state.user.uid) || null;
+    }
+
+    // --- FIRESTORE SUBSCRIPTIONS ---
+    function stopWorkspaceDetailStreams() {
+      if (unsubMembers) { unsubMembers(); unsubMembers = null; }
+      if (unsubEntries) { unsubEntries(); unsubEntries = null; }
+      state.members = [];
+      state.entries = [];
+    }
+
+    function startWorkspaceDetailStreams(wsId) {
+      stopWorkspaceDetailStreams();
+      if (!wsId || !state.user) return;
+      const uid = state.user.uid;
+
+      const qMembers = query(
+        collection(db, "workspaces", wsId, "members"),
+        where("memberUids", "array-contains", uid)
+      );
+      unsubMembers = onSnapshot(qMembers, (snap) => {
+        state.members = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        syncMemberUidsIfAdmin();
+        checkRealTimeAdminAlert();
+        render();
+      }, (err) => {
+        console.error("Members stream error:", err);
+      });
+
+      const qEntries = query(
+        collection(db, "workspaces", wsId, "overtimeEntries"),
+        where("memberUids", "array-contains", uid)
+      );
+      unsubEntries = onSnapshot(qEntries, (snap) => {
+        state.entries = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.dateIso || "").localeCompare(a.dateIso || ""));
+        syncMemberUidsIfAdmin();
+        checkRealTimeAdminAlert();
+        render();
+      }, (err) => {
+        console.error("Entries stream error:", err);
+      });
+    }
+
+    async function syncMemberUidsIfAdmin() {
+      const ws = activeWorkspace();
+      if (!ws || !state.user || !(ws.adminUids || []).includes(state.user.uid)) return;
+      const targetUids = Array.from(new Set(ws.memberUids || []));
+      if (targetUids.length <= 1) return;
+
+      const batch = writeBatch(db);
+      let ops = 0;
+      for (const m of state.members) {
+        const cur = m.memberUids || [];
+        if (targetUids.some(u => !cur.includes(u))) {
+          batch.update(doc(db, "workspaces", ws.id, "members", m.id), {
+            memberUids: targetUids,
+            updatedAt: serverTimestamp()
+          });
+          ops++;
+        }
+      }
+      for (const e of state.entries) {
+        const cur = e.memberUids || [];
+        if (targetUids.some(u => !cur.includes(u))) {
+          batch.update(doc(db, "workspaces", ws.id, "overtimeEntries", e.id), {
+            memberUids: targetUids,
+            updatedAt: serverTimestamp()
+          });
+          ops++;
+        }
+      }
+      if (ops > 0) {
+        try { await batch.commit(); } catch (err) { console.warn("syncMemberUids:", err); }
+      }
+    }
+
+    function checkRealTimeAdminAlert() {
+      const ws = activeWorkspace();
+      const me = activeMember(ws);
+      if (!ws || !me || !isAdminRole(me.role) || (me.membershipStatus || "APPROVED") !== "APPROVED") {
+        state.lastPendingCount = -1;
+        return;
+      }
+      const pendingCount =
+        state.members.filter(m => (m.membershipStatus || "APPROVED") === "PENDING").length +
+        state.entries.filter(e => e.status === "PENDING").length;
+      if (state.lastPendingCount >= 0 && pendingCount > state.lastPendingCount) {
+        showToast(`Pembaruan real-time: ${pendingCount} pengajuan menunggu persetujuan Admin.`);
+      }
+      state.lastPendingCount = pendingCount;
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      state.authResolved = true;
+      state.user = user;
+      if (unsubWorkspaces) { unsubWorkspaces(); unsubWorkspaces = null; }
+      stopWorkspaceDetailStreams();
+      state.workspaces = [];
+
+      if (user) {
+        const qWs = query(
+          collection(db, "workspaces"),
+          where("memberUids", "array-contains", user.uid)
+        );
+        let prevWsId = null;
+        unsubWorkspaces = onSnapshot(qWs, (snap) => {
+          state.workspaces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          const curWs = activeWorkspace();
+          if (curWs) {
+            state.selectedWorkspaceId = curWs.id;
+            localStorage.setItem("catat_lembur_ws", curWs.id);
+            if (curWs.id !== prevWsId) {
+              prevWsId = curWs.id;
+              startWorkspaceDetailStreams(curWs.id);
+            }
+          } else {
+            prevWsId = null;
+            stopWorkspaceDetailStreams();
+          }
+          render();
+        }, (err) => {
+          showToast("Gagal sinkronisasi Firebase: " + err.message);
+        });
+      }
+      render();
+    });
+
+    // --- AUTH & WORKSPACE ACTIONS ---
+    async function handleGoogleLogin() {
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
+          await signInWithRedirect(auth, googleProvider);
+        } else {
+          showToast("Login Google gagal: " + (err.message || err.code));
+        }
+      }
+    }
+
+    document.getElementById("btn-signout").addEventListener("click", async () => {
+      await signOut(auth);
+      showToast("Berhasil keluar akun Google.");
+    });
+
+    document.getElementById("btn-switch-ws").addEventListener("click", () => {
+      state.showSetup = !state.showSetup;
+      render();
+    });
+
+    async function createWorkspaceAction(teamName, ownerName, division, pin) {
+      const uid = state.user.uid;
+      const wsId = generateId("ws");
+      const joinCode = generateJoinCode();
+      const webPortalUrl = `${WEB_PORTAL_BASE}/?code=${joinCode}`;
+      const pinHash = await sha256Hex(pin);
+
+      await setDoc(doc(db, "workspaces", wsId), {
+        name: teamName.trim(),
+        joinCode,
+        ownerUid: uid,
+        adminUids: [uid],
+        memberUids: [uid],
+        demoMode: false,
+        webPortalUrl,
+        rateEnabled: false,
+        rateMode: "FLAT",
+        defaultHourlyRate: 0,
+        tier1HourlyRate: 0,
+        tier2HourlyRate: 0,
+        tier3PlusHourlyRate: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      await setDoc(doc(db, "workspaceInvites", joinCode), {
+        workspaceId: wsId,
+        workspaceName: teamName.trim(),
+        joinCode,
+        ownerUid: uid,
+        adminCount: 1,
+        createdAt: serverTimestamp()
+      });
+
+      await setDoc(doc(db, "workspaces", wsId, "members", uid), {
+        workspaceId: wsId,
+        userId: uid,
+        fullName: ownerName.trim(),
+        division: division.trim() || "Manajemen",
+        role: "PRIMARY_ADMIN",
+        requestedRole: "PRIMARY_ADMIN",
+        membershipStatus: "APPROVED",
+        pinHash,
+        active: true,
+        memberUids: [uid],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      state.selectedWorkspaceId = wsId;
+      localStorage.setItem("catat_lembur_ws", wsId);
+      state.showSetup = false;
+      state.tab = "DASHBOARD";
+      showToast(`Tim "${teamName}" dibuat! Kode: ${joinCode}`);
+    }
+
+    async function joinWorkspaceAction(joinCodeRaw, fullName, division, pin, desiredRole) {
+      const uid = state.user.uid;
+      const code = joinCodeRaw.trim().toUpperCase();
+      const targetRole = desiredRole === "ADMIN" ? "ADMIN" : "MEMBER";
+      const inviteSnap = await getDoc(doc(db, "workspaceInvites", code));
+      if (!inviteSnap.exists()) {
+        throw new Error(`Kode tim "${code}" tidak ditemukan.`);
+      }
+      const inviteData = inviteSnap.data();
+      const wsId = inviteData.workspaceId;
+      if (targetRole === "ADMIN" && Number(inviteData.adminCount || 1) >= 10) {
+        throw new Error("Kuota Admin tim ini sudah penuh (maksimal 10 Admin). Silakan masuk sebagai Anggota.");
+      }
+
+      const wsRef = doc(db, "workspaces", wsId);
+      let wsSnap = null;
+      try { wsSnap = await getDoc(wsRef); } catch (_) {}
+
+      if (!wsSnap || !wsSnap.exists()) {
+        await updateDoc(wsRef, {
+          memberUids: arrayUnion(uid),
+          updatedAt: serverTimestamp()
+        });
+        wsSnap = await getDoc(wsRef);
+      }
+
+      const wsData = wsSnap.data();
+      const adminUids = wsData.adminUids || [];
+      if (targetRole === "ADMIN" && !adminUids.includes(uid) && adminUids.length >= 10) {
+        throw new Error("Kuota Admin tim ini sudah penuh (maksimal 10 Admin). Silakan masuk sebagai Anggota.");
+      }
+      const memberUids = Array.from(new Set([...(wsData.memberUids || []), uid]));
+      const memberRef = doc(db, "workspaces", wsId, "members", uid);
+      let existingMember = null;
+      try { existingMember = await getDoc(memberRef); } catch (_) {}
+
+      const pinHash = await sha256Hex(pin);
+
+      if (!existingMember || !existingMember.exists()) {
+        await setDoc(memberRef, {
+          workspaceId: wsId,
+          userId: uid,
+          fullName: fullName.trim(),
+          division: division.trim(),
+          role: "MEMBER",
+          requestedRole: targetRole,
+          membershipStatus: "PENDING",
+          pinHash,
+          active: false,
+          memberUids,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        showToast("Permintaan bergabung dikirim. Menunggu persetujuan Admin tim.");
+      } else {
+        const curStatus = existingMember.data().membershipStatus || "APPROVED";
+        if (curStatus === "REJECTED") {
+          await updateDoc(memberRef, {
+            fullName: fullName.trim(),
+            division: division.trim(),
+            pinHash,
+            role: "MEMBER",
+            requestedRole: targetRole,
+            membershipStatus: "PENDING",
+            active: false,
+            reviewedByUid: null,
+            reviewedByName: null,
+            rejectionReason: null,
+            updatedAt: serverTimestamp()
+          });
+          showToast("Permintaan pendaftaran ulang dikirim ke Admin.");
+        } else {
+          await updateDoc(memberRef, {
+            fullName: fullName.trim(),
+            division: division.trim(),
+            pinHash,
+            updatedAt: serverTimestamp()
+          });
+          showToast("Profil anggota diperbarui.");
+        }
+      }
+
+      state.selectedWorkspaceId = wsId;
+      localStorage.setItem("catat_lembur_ws", wsId);
+      state.showSetup = false;
+      state.tab = "DASHBOARD";
+      startWorkspaceDetailStreams(wsId);
+      render();
+    }
+
+    // --- RENDERING ---
+    function render() {
+      const main = document.getElementById("main-content");
+      const nav = document.getElementById("bottom-nav");
+      const btnSwitch = document.getElementById("btn-switch-ws");
+      const btnSignOut = document.getElementById("btn-signout");
+      const headerTitle = document.getElementById("header-title");
+      const headerSub = document.getElementById("header-sub");
+
+      if (!state.authResolved) return;
+
+      // 1. Not logged in -> Google Sign-In Gate
+      if (!state.user) {
+        btnSwitch.classList.add("hidden");
+        btnSignOut.classList.add("hidden");
+        nav.classList.add("hidden");
+        headerTitle.textContent = "Catat Lembur";
+        headerSub.textContent = "Portal Web Real-Time • Safari iPhone & Desktop";
+
+        main.innerHTML = `
+          <div class="card" style="max-width:520px; margin:24px auto; text-align:center; padding:28px 22px;">
+            <div class="badge badge-primary" style="margin-bottom:12px;">Executive Soft Neumorphism • Real-Time</div>
+            <h2 style="margin:0 0 8px; font-size:1.45rem;">Catat & Pantau Lembur Tim</h2>
+            <p style="margin:0 0 20px; color:var(--text-muted); font-size:0.92rem; line-height:1.5;">
+              Masuk dengan <strong>Akun Google</strong> Anda untuk terhubung secara real-time dengan aplikasi Android dan sesama anggota/Admin di tim Anda.
+            </p>
+            <button id="btn-google-login" class="btn btn-primary btn-block">
+              Masuk dengan Akun Google
+            </button>
+            <p style="margin:14px 0 0; font-size:0.78rem; color:var(--text-muted);">
+              Mendukung iPhone (Safari), iPad, Android, & Desktop dengan sinkronisasi otomatis Cloud Firestore.
+            </p>
+          </div>
+        `;
+        document.getElementById("btn-google-login").addEventListener("click", handleGoogleLogin);
+        return;
+      }
+
+      btnSignOut.classList.remove("hidden");
+      btnSwitch.classList.remove("hidden");
+      const ws = activeWorkspace();
+
+      // 2. Setup / Choose Role Screen
+      if (state.showSetup || !ws) {
+        nav.classList.add("hidden");
+        headerTitle.textContent = "Pilih Peran & Ruang Kerja";
+        headerSub.textContent = `Google: ${state.user.displayName || state.user.email}`;
+        renderWorkspaceSetup(main, !!ws);
+        return;
+      }
+
+      const me = activeMember(ws) || {
+        id: state.user.uid,
+        userId: state.user.uid,
+        fullName: state.user.displayName || "Pengguna",
+        division: "Tim",
+        role: ws.ownerUid === state.user.uid ? "PRIMARY_ADMIN" : "MEMBER",
+        membershipStatus: "APPROVED"
+      };
+
+      headerTitle.textContent = ws.name;
+      headerSub.textContent = `${me.fullName} • ${roleLabel(me.role)} • Kode ${ws.joinCode}`;
+
+      // 3. Pending / Rejected Membership Waiting Screen
+      const memberStatus = me.membershipStatus || "APPROVED";
+      if (!ws.demoMode && memberStatus !== "APPROVED") {
+        nav.classList.add("hidden");
+        const rejected = memberStatus === "REJECTED";
+        main.innerHTML = `
+          <div class="card ${rejected ? "card-rejected" : "card-pending"}" style="max-width:540px; margin:20px auto; text-align:center; padding:26px;">
+            <div class="badge ${rejected ? "badge-rejected" : "badge-pending"}" style="margin-bottom:10px;">
+              ${rejected ? "Pendaftaran Ditolak" : "Menunggu Persetujuan Real-Time Admin"}
+            </div>
+            <h2 style="margin:0 0 8px;">${rejected ? "Pendaftaran Anda Belum Disetujui" : "Permintaan Bergabung Sedang Ditinjau"}</h2>
+            <p style="margin:0 0 18px; font-size:0.9rem; line-height:1.5;">
+              ${rejected
+                ? `Alasan Admin: ${esc(me.rejectionReason || "Tidak ada catatan")}`
+                : `Pendaftaran Anda sebagai <strong>${roleLabel(me.requestedRole || "MEMBER")}</strong> di tim <strong>${esc(ws.name)}</strong> telah masuk ke daftar persetujuan seluruh Admin. Halaman ini otomatis terbuka begitu disetujui.`}
+            </p>
+            <div class="row" style="justify-content:center;">
+              <button class="btn btn-primary" id="btn-gate-switch">${rejected ? "Daftar Ulang / Pilih Tim" : "Pilih atau Buat Tim Lain"}</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("btn-gate-switch").addEventListener("click", () => {
+          state.showSetup = true;
+          render();
+        });
+        return;
+      }
+
+      // 4. Full Workspace Interface
+      const amAdmin = isAdminRole(me.role);
+      const pendingMembers = state.members.filter(m => (m.membershipStatus || "APPROVED") === "PENDING");
+      const pendingEntries = state.entries.filter(e => e.status === "PENDING");
+      const approvalBadge = pendingMembers.length + pendingEntries.length;
+
+      const tabs = amAdmin
+        ? [
+            { id: "DASHBOARD", label: "Ringkasan", icon: "📊" },
+            { id: "APPROVALS", label: "Persetujuan", icon: "✅", badge: approvalBadge },
+            { id: "RECAP", label: "Laporan", icon: "📄" },
+            { id: "TEAM", label: "Tim & Tarif", icon: "⚙️" }
+          ]
+        : [
+            { id: "DASHBOARD", label: "Ringkasan", icon: "📊" },
+            { id: "RECAP", label: "Laporan", icon: "📄" },
+            { id: "TEAM", label: "Tim & Profil", icon: "⚙️" }
+          ];
+
+      if (!tabs.some(t => t.id === state.tab)) state.tab = "DASHBOARD";
+
+      nav.classList.remove("hidden");
+      nav.innerHTML = tabs.map(t => `
+        <button class="nav-btn ${state.tab === t.id ? "active" : ""}" data-tab="${t.id}">
+          <span style="font-size:1.1rem;">${t.icon}</span>
+          <span>${t.label}</span>
+          ${t.badge > 0 ? `<span class="nav-badge">${t.badge}</span>` : ""}
+        </button>
+      `).join("");
+      nav.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.tab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      if (state.tab === "DASHBOARD") renderDashboard(main, ws, me);
+      else if (state.tab === "APPROVALS") renderApprovals(main, ws, me);
+      else if (state.tab === "RECAP") renderRecap(main, ws, me);
+      else renderTeamSettings(main, ws, me);
+    }
+
+    function renderWorkspaceSetup(main, canGoBack) {
+      const wsListHtml = state.workspaces.length ? `
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">Ruang Kerja Anda (${state.workspaces.length})</h3>
+            ${canGoBack ? `<button class="btn btn-outline btn-sm" id="btn-setup-back">Kembali</button>` : ""}
+          </div>
+          ${state.workspaces.map(w => `
+            <div class="row-between" style="padding:10px 12px; background:var(--surface-alt); border-radius:12px; margin-bottom:8px;">
+              <div>
+                <div style="font-weight:700;">${esc(w.name)}</div>
+                <div class="mono" style="font-size:0.78rem; color:var(--primary);">Kode: ${esc(w.joinCode)}</div>
+              </div>
+              <button class="btn btn-primary btn-sm btn-select-ws" data-ws="${esc(w.id)}">Buka</button>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      main.innerHTML = `
+        ${wsListHtml}
+        <div class="grid-2">
+          <div class="card" style="border-color:rgba(37,99,235,0.4);">
+            <div class="badge badge-primary" style="margin-bottom:8px;">Maksimal 10 Admin Aktif</div>
+            <h3 style="margin:0 0 6px;">Daftar / Masuk sebagai ADMIN</h3>
+            <p style="margin:0 0 14px; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+              Buat ruang kerja tim baru atau gabung sebagai Admin tambahan menggunakan kode undangan (dibatasi maksimal 10 Admin per tim).
+            </p>
+            <div class="grid-2" style="gap:8px;">
+              <button class="btn btn-primary" id="btn-open-create-ws">Buat Tim Baru</button>
+              <button class="btn btn-outline" id="btn-open-join-admin">Gabung sbg Admin</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="badge badge-approved" style="margin-bottom:8px;">Jumlah Anggota Tanpa Batas</div>
+            <h3 style="margin:0 0 6px;">Daftar / Masuk sebagai ANGGOTA</h3>
+            <p style="margin:0 0 14px; font-size:0.86rem; color:var(--text-muted); line-height:1.45;">
+              Masukkan kode tim/workspace untuk mencatat jam lembur harian dan memantau status persetujuan Admin secara real-time.
+            </p>
+            <button class="btn btn-primary btn-block" id="btn-open-join-member">Gabung dengan Kode Tim</button>
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll(".btn-select-ws").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedWorkspaceId = btn.dataset.ws;
+          localStorage.setItem("catat_lembur_ws", btn.dataset.ws);
+          state.showSetup = false;
+          startWorkspaceDetailStreams(btn.dataset.ws);
+          render();
+        });
+      });
+
+      const backBtn = document.getElementById("btn-setup-back");
+      if (backBtn) backBtn.addEventListener("click", () => { state.showSetup = false; render(); });
+
+      document.getElementById("btn-open-create-ws").addEventListener("click", openCreateWorkspaceModal);
+      document.getElementById("btn-open-join-admin").addEventListener("click", () => openJoinWorkspaceModal("ADMIN"));
+      document.getElementById("btn-open-join-member").addEventListener("click", () => openJoinWorkspaceModal("MEMBER"));
+
+      if (initialCodeFromUrl && !state.workspaces.length) {
+        openJoinWorkspaceModal("MEMBER", initialCodeFromUrl);
+      }
+    }
+
+    function renderDashboard(main, ws, me) {
+      const membersMap = Object.fromEntries(state.members.map(m => [m.id, m]));
+      const mine = state.entries.filter(e => e.memberId === me.id);
+      const approved = mine.filter(e => e.status === "APPROVED");
+
+      const weekMins = approved.filter(e => isDateInWeekOffset(e.dateIso, 0)).reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+      const monthMins = approved.filter(e => isDateInCurrentMonth(e.dateIso)).reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+      const yearMins = approved.filter(e => isDateInCurrentYear(e.dateIso)).reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+      const monthPay = approved.filter(e => isDateInCurrentMonth(e.dateIso)).reduce((s, e) => s + calculateEntryPay(Number(e.durationMinutes || 0), ws, me), 0);
+
+      const visibleEntries = state.dashboardStatusFilter === "ALL"
+        ? mine
+        : mine.filter(e => e.status === state.dashboardStatusFilter);
+
+      main.innerHTML = `
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h2 style="margin:0; font-size:1.15rem;">${esc(me.fullName)}</h2>
+              <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-muted);">${esc(me.division)} • ${esc(ws.name)}</p>
+            </div>
+            <span class="badge badge-primary">${roleLabel(me.role)}</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom:12px;">
+          <div class="card card-soft-primary" style="margin:0;">
+            <div style="font-size:0.76rem; font-weight:700;">Disetujui Minggu Ini</div>
+            <div class="mono" style="font-size:1.35rem; font-weight:800; margin:6px 0;">${formatDuration(weekMins)}</div>
+            <div style="font-size:0.74rem; opacity:0.85;">Tahun Ini: ${formatDuration(yearMins)}</div>
+          </div>
+          <div class="card" style="margin:0;">
+            <div style="font-size:0.76rem; font-weight:700; color:var(--text-muted);">Disetujui Bulan Ini</div>
+            <div class="mono" style="font-size:1.35rem; font-weight:800; margin:6px 0;">${formatDuration(monthMins)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${mine.filter(e => e.status === "PENDING").length} pengajuan menunggu</div>
+          </div>
+        </div>
+
+        ${ws.rateEnabled ? `
+          <div class="card card-approved">
+            <div class="row-between">
+              <div>
+                <div style="font-size:0.76rem; font-weight:700;">Estimasi Upah Lembur Bulan Ini</div>
+                <div class="mono" style="font-size:1.4rem; font-weight:800; margin-top:4px;">${formatRupiah(monthPay)}</div>
+                <div style="font-size:0.75rem; margin-top:3px;">${esc(describeRateSummary(ws))}</div>
+              </div>
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <button class="btn btn-primary" id="btn-log-overtime">+ Catat Lembur Baru</button>
+          <button class="btn btn-wa" id="btn-share-my-wa">Kirim Ringkasan Bulan Ini ke WA</button>
+        </div>
+
+        <div class="chips">
+          ${["ALL", "PENDING", "APPROVED", "REJECTED"].map(st => `
+            <button class="chip ${state.dashboardStatusFilter === st ? "active" : ""}" data-st="${st}">
+              ${st === "ALL" ? `Semua (${mine.length})` : `${statusLabel(st)} (${mine.filter(e => e.status === st).length})`}
+            </button>
+          `).join("")}
+        </div>
+
+        ${visibleEntries.length === 0 ? `
+          <div class="card" style="text-align:center; padding:26px;">
+            <p style="margin:0; font-weight:700;">Belum ada catatan lembur</p>
+            <p style="margin:6px 0 0; font-size:0.84rem; color:var(--text-muted);">Klik "Catat Lembur Baru" untuk mengajukan jam lembur (mendukung lintas tengah malam).</p>
+          </div>
+        ` : visibleEntries.map(e => renderEntryCardHtml(e, ws, membersMap, false, me)).join("")}
+      `;
+
+      document.getElementById("btn-log-overtime").addEventListener("click", () => openOvertimeModal(null, ws, me));
+      document.getElementById("btn-share-my-wa").addEventListener("click", () => {
+        const monthList = mine.filter(e => isDateInCurrentMonth(e.dateIso));
+        shareWhatsAppText(buildWhatsAppSummary(ws, me.fullName, formatMonthId(currentYearMonth()), monthList, membersMap, monthMins, monthPay));
+      });
+      main.querySelectorAll(".chip[data-st]").forEach(c => {
+        c.addEventListener("click", () => { state.dashboardStatusFilter = c.dataset.st; render(); });
+      });
+      bindEntryCardButtons(main, ws, me);
+    }
+
+    function renderApprovals(main, ws, me) {
+      const membersMap = Object.fromEntries(state.members.map(m => [m.id, m]));
+      const pendingMembers = state.members.filter(m => (m.membershipStatus || "APPROVED") === "PENDING");
+      const pendingEntries = state.entries.filter(e => e.status === "PENDING");
+      const processedEntries = state.entries.filter(e => e.status !== "PENDING");
+      const adminCount = (ws.adminUids || []).length;
+
+      main.innerHTML = `
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h2 style="margin:0; font-size:1.12rem;">Persetujuan Real-Time Admin</h2>
+              <p style="margin:3px 0 0; font-size:0.82rem; color:var(--text-muted);">Admin: ${esc(me.fullName)} • Kuota Admin ${adminCount}/10</p>
+            </div>
+            <span class="badge badge-pending mono">${pendingEntries.length + pendingMembers.length} Antrean</span>
+          </div>
+        </div>
+
+        <div class="chips">
+          <button class="chip ${state.approvalSubTab === "OVERTIME" ? "active" : ""}" data-sub="OVERTIME">Lembur (${pendingEntries.length})</button>
+          <button class="chip ${state.approvalSubTab === "MEMBERS" ? "active" : ""}" data-sub="MEMBERS">Anggota Baru (${pendingMembers.length})</button>
+          <button class="chip ${state.approvalSubTab === "PROCESSED" ? "active" : ""}" data-sub="PROCESSED">Riwayat (${processedEntries.length})</button>
+        </div>
+
+        <div id="approval-list"></div>
+      `;
+
+      main.querySelectorAll(".chip[data-sub]").forEach(c => {
+        c.addEventListener("click", () => { state.approvalSubTab = c.dataset.sub; render(); });
+      });
+
+      const listEl = document.getElementById("approval-list");
+      if (state.approvalSubTab === "OVERTIME") {
+        if (!pendingEntries.length) {
+          listEl.innerHTML = `<div class="card" style="text-align:center; padding:26px;"><strong>Antrean lembur kosong.</strong></div>`;
+          return;
+        }
+        listEl.innerHTML = pendingEntries.map(e => renderEntryCardHtml(e, ws, membersMap, true, me, true)).join("");
+        bindEntryCardButtons(listEl, ws, me);
+      } else if (state.approvalSubTab === "MEMBERS") {
+        if (!pendingMembers.length) {
+          listEl.innerHTML = `<div class="card" style="text-align:center; padding:26px;"><strong>Tidak ada pendaftar anggota/calon Admin baru.</strong></div>`;
+          return;
+        }
+        listEl.innerHTML = pendingMembers.map(cand => {
+          const wantsAdmin = cand.requestedRole === "ADMIN";
+          const quotaFull = adminCount >= 10;
+          return `
+            <div class="card">
+              <div class="row-between" style="margin-bottom:8px;">
+                <div>
+                  <div style="font-weight:700;">${esc(cand.fullName)}</div>
+                  <div style="font-size:0.82rem; color:var(--text-muted);">${esc(cand.division)}</div>
+                </div>
+                <span class="badge badge-pending">${wantsAdmin ? `Calon Admin (${adminCount}/10)` : "Calon Anggota"}</span>
+              </div>
+              ${wantsAdmin && quotaFull ? `<div class="card card-rejected" style="padding:8px 10px; font-size:0.78rem; margin-bottom:10px;">Kuota 10 Admin penuh. Hanya dapat disetujui sebagai Anggota.</div>` : ""}
+              <div class="row row-wrap">
+                <button class="btn btn-danger-outline btn-sm btn-reject-member" data-mid="${esc(cand.id)}">Tolak</button>
+                <button class="btn btn-outline btn-sm btn-approve-member" data-mid="${esc(cand.id)}" data-asadmin="0">Setujui sbg Anggota</button>
+                ${wantsAdmin && !quotaFull ? `<button class="btn btn-success btn-sm btn-approve-member" data-mid="${esc(cand.id)}" data-asadmin="1">Setujui sbg Admin</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll(".btn-approve-member").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const cand = pendingMembers.find(x => x.id === btn.dataset.mid);
+            const asAdmin = btn.dataset.asadmin === "1";
+            if (!cand) return;
+            try {
+              if (asAdmin) {
+                const nextAdmins = Array.from(new Set([...(ws.adminUids || []), cand.id]));
+                if (nextAdmins.length > 10) return showToast("Kuota maksimal 10 Admin penuh.");
+                await updateDoc(doc(db, "workspaces", ws.id), { adminUids: nextAdmins, updatedAt: serverTimestamp() });
+                if (ws.joinCode) {
+                  await updateDoc(doc(db, "workspaceInvites", ws.joinCode), { adminCount: nextAdmins.length });
+                }
+              }
+              await updateDoc(doc(db, "workspaces", ws.id, "members", cand.id), {
+                membershipStatus: "APPROVED",
+                active: true,
+                role: asAdmin ? "ADMIN" : "MEMBER",
+                reviewedByUid: me.userId,
+                reviewedByName: me.fullName,
+                rejectionReason: null,
+                updatedAt: serverTimestamp()
+              });
+              showToast(`${cand.fullName} disetujui.`);
+            } catch (err) {
+              showToast("Gagal menyetujui: " + err.message);
+            }
+          });
+        });
+
+        listEl.querySelectorAll(".btn-reject-member").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const cand = pendingMembers.find(x => x.id === btn.dataset.mid);
+            if (!cand) return;
+            openReasonModal(`Tolak Pendaftaran ${cand.fullName}`, async (reason) => {
+              await updateDoc(doc(db, "workspaces", ws.id, "members", cand.id), {
+                membershipStatus: "REJECTED",
+                active: false,
+                role: "MEMBER",
+                reviewedByUid: me.userId,
+                reviewedByName: me.fullName,
+                rejectionReason: reason,
+                updatedAt: serverTimestamp()
+              });
+              showToast("Pendaftaran ditolak.");
+            });
+          });
+        });
+      } else {
+        if (!processedEntries.length) {
+          listEl.innerHTML = `<div class="card" style="text-align:center; padding:26px;"><strong>Belum ada riwayat persetujuan.</strong></div>`;
+          return;
+        }
+        listEl.innerHTML = processedEntries.map(e => renderEntryCardHtml(e, ws, membersMap, true, me, false)).join("");
+      }
+    }
+
+    function renderRecap(main, ws, me) {
+      const amAdmin = isAdminRole(me.role);
+      const approvedMembers = state.members.filter(m => (m.membershipStatus || "APPROVED") === "APPROVED");
+      const membersMap = Object.fromEntries(state.members.map(m => [m.id, m]));
+      const scopedMemberId = amAdmin ? (state.recapMemberId === "ALL" ? null : state.recapMemberId) : me.id;
+
+      const filtered = state.entries.filter(e => {
+        const matchMember = !scopedMemberId || e.memberId === scopedMemberId;
+        return matchMember && matchesRecapPeriod(e.dateIso);
+      });
+
+      const scopedMembers = scopedMemberId
+        ? approvedMembers.filter(m => m.id === scopedMemberId)
+        : approvedMembers;
+
+      const summaries = scopedMembers.map(m => {
+        const mine = filtered.filter(e => e.memberId === m.id);
+        const app = mine.filter(e => e.status === "APPROVED");
+        const mins = app.reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+        const pay = app.reduce((s, e) => s + calculateEntryPay(Number(e.durationMinutes || 0), ws, m), 0);
+        return {
+          member: m,
+          approvedMinutes: mins,
+          pendingMinutes: mine.filter(e => e.status === "PENDING").reduce((s, e) => s + Number(e.durationMinutes || 0), 0),
+          approvedCount: app.length,
+          pendingCount: mine.filter(e => e.status === "PENDING").length,
+          rejectedCount: mine.filter(e => e.status === "REJECTED").length,
+          approvedPay: pay
+        };
+      });
+
+      const totalApprovedMins = summaries.reduce((s, x) => s + x.approvedMinutes, 0);
+      const totalApprovedPay = summaries.reduce((s, x) => s + x.approvedPay, 0);
+      const pLabel = currentPeriodLabel();
+
+      const periodTabs = [
+        { id: "TODAY", label: "Hari Ini" },
+        { id: "SPECIFIC_DATE", label: "Pilih Tanggal" },
+        { id: "THIS_WEEK", label: "Mingguan" },
+        { id: "CUSTOM_MONTH", label: "Bulanan" },
+        { id: "ALL_TIME", label: "Semua Waktu" }
+      ];
+
+      main.innerHTML = `
+        <div class="card">
+          <h2 style="margin:0 0 10px; font-size:1.12rem;">${amAdmin ? "Laporan Lengkap & Ekspor Tim" : "Laporan & Ekspor Pribadi"}</h2>
+          <div class="chips">
+            ${periodTabs.map(p => `<button class="chip ${state.recapPeriod === p.id ? "active" : ""}" data-period="${p.id}">${p.label}</button>`).join("")}
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            ${state.recapPeriod === "SPECIFIC_DATE" ? `
+              <div class="field" style="margin:0;">
+                <label>Tanggal Spesifik</label>
+                <input type="date" id="recap-date-input" class="input" value="${esc(state.recapDateIso)}" />
+              </div>
+            ` : state.recapPeriod === "THIS_WEEK" ? `
+              <div class="field" style="margin:0;">
+                <label>Pilihan Minggu</label>
+                <select id="recap-week-select" class="input">
+                  <option value="-1" ${state.recapWeekOffset === -1 ? "selected" : ""}>7 Hari Terakhir</option>
+                  <option value="0" ${state.recapWeekOffset === 0 ? "selected" : ""}>Minggu Ini</option>
+                  <option value="1" ${state.recapWeekOffset === 1 ? "selected" : ""}>Minggu Lalu</option>
+                  <option value="2" ${state.recapWeekOffset === 2 ? "selected" : ""}>2 Minggu Lalu</option>
+                </select>
+              </div>
+            ` : state.recapPeriod === "CUSTOM_MONTH" ? `
+              <div class="field" style="margin:0;">
+                <label>Bulan & Tahun</label>
+                <input type="month" id="recap-month-input" class="input" value="${esc(state.recapYearMonth)}" />
+              </div>
+            ` : `<div></div>`}
+
+            ${amAdmin ? `
+              <div class="field" style="margin:0;">
+                <label>Filter Anggota</label>
+                <select id="recap-member-select" class="input">
+                  <option value="ALL" ${state.recapMemberId === "ALL" ? "selected" : ""}>Semua Tim (${approvedMembers.length})</option>
+                  ${approvedMembers.map(m => `<option value="${esc(m.id)}" ${state.recapMemberId === m.id ? "selected" : ""}>${esc(m.fullName)} (${roleLabel(m.role)})</option>`).join("")}
+                </select>
+              </div>
+            ` : ""}
+          </div>
+
+          <div class="row-between" style="padding:12px; border-radius:12px; background:var(--primary-soft); color:var(--on-primary-soft); margin-bottom:12px;">
+            <div>
+              <div style="font-size:0.76rem; font-weight:700;">Total Disetujui • ${esc(pLabel)}</div>
+              <div class="mono" style="font-size:1.35rem; font-weight:800;">${formatDuration(totalApprovedMins)}</div>
+            </div>
+            ${ws.rateEnabled ? `
+              <div style="text-align:right;">
+                <div style="font-size:0.76rem; font-weight:700;">Total Upah Lembur</div>
+                <div class="mono" style="font-size:1.25rem; font-weight:800;">${formatRupiah(totalApprovedPay)}</div>
+              </div>
+            ` : ""}
+          </div>
+
+          <div class="grid-3">
+            <button class="btn btn-primary" id="btn-export-pdf">Cetak / PDF (A4)</button>
+            <button class="btn btn-outline" id="btn-export-xlsx">Ekspor Excel (.xlsx)</button>
+            <button class="btn btn-wa" id="btn-export-wa">Kirim WhatsApp</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px;">Rincian Lembur (${filtered.length})</h3>
+          ${filtered.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Tidak ada catatan lembur pada periode ini.</p>` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nama Anggota</th>
+                    <th>Peran</th>
+                    <th>Jam</th>
+                    <th>Durasi</th>
+                    <th>Status</th>
+                    <th>Penyetuju</th>
+                    ${ws.rateEnabled ? `<th>Rincian Tarif & Upah</th>` : ""}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map(e => {
+                    const m = membersMap[e.memberId];
+                    const mins = Number(e.durationMinutes || 0);
+                    const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
+                    const brk = e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : "-";
+                    return `
+                      <tr>
+                        <td class="mono">${esc(e.dateIso)}</td>
+                        <td><strong>${esc(e.memberName)}</strong><br><span style="color:var(--text-muted);">${esc(e.notes)}</span></td>
+                        <td>${roleLabel(e.submitterRole || (m ? m.role : "MEMBER"))}</td>
+                        <td class="mono">${esc(e.startTime)}–${esc(e.endTime)}${e.overnight ? "*" : ""}</td>
+                        <td class="mono">${formatDuration(mins)}</td>
+                        <td><span class="badge ${e.status === "APPROVED" ? "badge-approved" : e.status === "REJECTED" ? "badge-rejected" : "badge-pending"}">${statusLabel(e.status)}</span></td>
+                        <td>${esc(e.reviewedByName || "-")}</td>
+                        ${ws.rateEnabled ? `<td class="mono">${pay > 0 ? `<strong>${formatRupiah(pay)}</strong><br><span style="font-size:0.72rem; color:var(--text-muted);">${esc(brk)}</span>` : "-"}</td>` : ""}
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+
+      main.querySelectorAll(".chip[data-period]").forEach(c => {
+        c.addEventListener("click", () => { state.recapPeriod = c.dataset.period; render(); });
+      });
+      const dateInput = document.getElementById("recap-date-input");
+      if (dateInput) dateInput.addEventListener("change", (ev) => { state.recapDateIso = ev.target.value; render(); });
+      const weekSel = document.getElementById("recap-week-select");
+      if (weekSel) weekSel.addEventListener("change", (ev) => { state.recapWeekOffset = Number(ev.target.value); render(); });
+      const monthInput = document.getElementById("recap-month-input");
+      if (monthInput) monthInput.addEventListener("change", (ev) => { state.recapYearMonth = ev.target.value; render(); });
+      const memSel = document.getElementById("recap-member-select");
+      if (memSel) memSel.addEventListener("change", (ev) => { state.recapMemberId = ev.target.value; render(); });
+
+      document.getElementById("btn-export-pdf").addEventListener("click", () => {
+        printA4Report(ws, pLabel, summaries, filtered, membersMap);
+      });
+      document.getElementById("btn-export-xlsx").addEventListener("click", () => {
+        downloadXlsx(ws, pLabel, summaries, filtered, membersMap);
+      });
+      document.getElementById("btn-export-wa").addEventListener("click", () => {
+        const scopeName = scopedMemberId ? (membersMap[scopedMemberId]?.fullName || "Anggota") : "Semua Tim";
+        shareWhatsAppText(buildWhatsAppSummary(ws, scopeName, pLabel, filtered, membersMap, totalApprovedMins, totalApprovedPay));
+      });
+    }
+
+    function renderTeamSettings(main, ws, me) {
+      const amAdmin = isAdminRole(me.role);
+      const amPrimary = me.role === "PRIMARY_ADMIN" && ws.ownerUid === me.userId;
+      const approvedMembers = state.members.filter(m => (m.membershipStatus || "APPROVED") === "APPROVED");
+      const adminCount = approvedMembers.filter(m => isAdminRole(m.role)).length;
+      const portalUrl = ws.webPortalUrl || `${WEB_PORTAL_BASE}/?code=${ws.joinCode}`;
+
+      main.innerHTML = `
+        <div class="card">
+          <h2 style="margin:0 0 4px; font-size:1.12rem;">${esc(ws.name)}</h2>
+          <p style="margin:0 0 12px; font-size:0.84rem; color:var(--text-muted);">Bagikan kode & tautan portal ini ke Android maupun Safari iPhone.</p>
+          <div class="row-between" style="padding:12px; background:var(--primary-soft); border-radius:12px; margin-bottom:10px;">
+            <div>
+              <div style="font-size:0.72rem; font-weight:700; color:var(--on-primary-soft);">KODE TIM UNIK</div>
+              <div class="mono" style="font-size:1.35rem; font-weight:800; color:var(--primary);">${esc(ws.joinCode)}</div>
+            </div>
+            <button class="btn btn-outline btn-sm" id="btn-copy-code">Salin Kode</button>
+          </div>
+          <button class="btn btn-wa btn-block" id="btn-wa-invite">Bagikan Undangan ke WhatsApp</button>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Perhitungan Tarif / Upah Lembur (Opsional)</h3>
+              <p style="margin:2px 0 0; font-size:0.82rem; color:var(--text-muted);">
+                ${ws.rateEnabled ? esc(describeRateSummary(ws)) : "Nonaktif — hanya menghitung total durasi jam lembur."}
+              </p>
+            </div>
+            ${amAdmin ? `
+              <label class="switch-wrap">
+                <input type="checkbox" class="switch-input" id="chk-rate-enabled" ${ws.rateEnabled ? "checked" : ""} />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
+            ` : `<span class="badge ${ws.rateEnabled ? "badge-approved" : "badge-neutral"}">${ws.rateEnabled ? "Aktif" : "Nonaktif"}</span>`}
+          </div>
+
+          ${ws.rateEnabled && amAdmin ? `
+            <div style="border-top:1px solid var(--border); padding-top:12px; margin-top:10px;">
+              <div class="chips">
+                <button class="chip ${(ws.rateMode || "FLAT") === "FLAT" ? "active" : ""}" id="btn-mode-flat">Mode A: Tarif Rata/Jam</button>
+                <button class="chip ${ws.rateMode === "TIERED" ? "active" : ""}" id="btn-mode-tiered">Mode B: Bertingkat (J1, J2, J3+)</button>
+              </div>
+
+              ${(ws.rateMode || "FLAT") === "FLAT" ? `
+                <div class="field">
+                  <label>Tarif Rata per Jam (Rp)</label>
+                  <input type="number" id="inp-flat-rate" class="input mono" value="${Number(ws.defaultHourlyRate || 0)}" min="0" />
+                </div>
+              ` : `
+                <div class="grid-3">
+                  <div class="field">
+                    <label>Jam ke-1 (Rp/jam)</label>
+                    <input type="number" id="inp-tier1" class="input mono" value="${Number(ws.tier1HourlyRate || 0)}" min="0" />
+                  </div>
+                  <div class="field">
+                    <label>Jam ke-2 (Rp/jam)</label>
+                    <input type="number" id="inp-tier2" class="input mono" value="${Number(ws.tier2HourlyRate || 0)}" min="0" />
+                  </div>
+                  <div class="field">
+                    <label>Jam ke-3+ (Rp/jam)</label>
+                    <input type="number" id="inp-tier3" class="input mono" value="${Number(ws.tier3PlusHourlyRate || 0)}" min="0" />
+                  </div>
+                </div>
+              `}
+              <button class="btn btn-primary btn-sm" id="btn-save-rates">Simpan Pengaturan Tarif</button>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">Daftar Anggota & Admin (${approvedMembers.length})</h3>
+            <span class="badge badge-primary mono">${adminCount} / 10 Admin</span>
+          </div>
+          ${approvedMembers.map(m => {
+            const canToggle = amPrimary && m.role !== "PRIMARY_ADMIN";
+            return `
+              <div class="row-between" style="padding:10px 0; border-bottom:1px solid var(--border);">
+                <div>
+                  <div style="font-weight:700;">${esc(m.fullName)} <span class="badge badge-neutral">${roleLabel(m.role)}</span></div>
+                  <div style="font-size:0.8rem; color:var(--text-muted);">${esc(m.division)}</div>
+                </div>
+                ${canToggle ? `
+                  <button class="btn btn-outline btn-sm btn-toggle-admin" data-mid="${esc(m.id)}" data-promote="${m.role === "ADMIN" ? "0" : "1"}">
+                    ${m.role === "ADMIN" ? "Jadikan Anggota" : "Angkat Admin"}
+                  </button>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      document.getElementById("btn-copy-code").addEventListener("click", () => {
+        navigator.clipboard.writeText(ws.joinCode).then(() => showToast("Kode tim disalin."));
+      });
+      document.getElementById("btn-wa-invite").addEventListener("click", () => {
+        const msg = `*Undangan Tim — Catat Lembur*\n\nTim: *${ws.name}*\nKode Tim: *${ws.joinCode}*\nLink Portal Web (iOS/Desktop): ${portalUrl}\n\nLogin pakai Akun Google lalu pilih daftar sebagai Anggota atau Admin (maks 10 Admin).`;
+        shareWhatsAppText(msg);
+      });
+
+      const rateSwitch = document.getElementById("chk-rate-enabled");
+      if (rateSwitch) {
+        rateSwitch.addEventListener("change", async () => {
+          await updateDoc(doc(db, "workspaces", ws.id), {
+            rateEnabled: rateSwitch.checked,
+            updatedAt: serverTimestamp()
+          });
+          showToast(rateSwitch.checked ? "Perhitungan tarif lembur diaktifkan." : "Perhitungan tarif dinonaktifkan.");
+        });
+      }
+
+      const btnFlat = document.getElementById("btn-mode-flat");
+      const btnTiered = document.getElementById("btn-mode-tiered");
+      if (btnFlat) btnFlat.addEventListener("click", () => updateDoc(doc(db, "workspaces", ws.id), { rateMode: "FLAT", updatedAt: serverTimestamp() }));
+      if (btnTiered) btnTiered.addEventListener("click", () => updateDoc(doc(db, "workspaces", ws.id), { rateMode: "TIERED", updatedAt: serverTimestamp() }));
+
+      const btnSaveRates = document.getElementById("btn-save-rates");
+      if (btnSaveRates) {
+        btnSaveRates.addEventListener("click", async () => {
+          const payload = (ws.rateMode || "FLAT") === "FLAT"
+            ? { defaultHourlyRate: Math.max(0, Number(document.getElementById("inp-flat-rate").value || 0)), updatedAt: serverTimestamp() }
+            : {
+                tier1HourlyRate: Math.max(0, Number(document.getElementById("inp-tier1").value || 0)),
+                tier2HourlyRate: Math.max(0, Number(document.getElementById("inp-tier2").value || 0)),
+                tier3PlusHourlyRate: Math.max(0, Number(document.getElementById("inp-tier3").value || 0)),
+                updatedAt: serverTimestamp()
+              };
+          await updateDoc(doc(db, "workspaces", ws.id), payload);
+          showToast("Tarif lembur tim disimpan.");
+        });
+      }
+
+      main.querySelectorAll(".btn-toggle-admin").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const mId = btn.dataset.mid;
+          const promote = btn.dataset.promote === "1";
+          const currentAdmins = Array.from(new Set(ws.adminUids || []));
+          let nextAdmins = promote ? [...currentAdmins, mId] : currentAdmins.filter(x => x !== mId);
+          nextAdmins = Array.from(new Set(nextAdmins));
+          if (promote && nextAdmins.length > 10) return showToast("Batas maksimal 10 Admin tercapai.");
+          await updateDoc(doc(db, "workspaces", ws.id), { adminUids: nextAdmins, updatedAt: serverTimestamp() });
+          if (ws.joinCode) await updateDoc(doc(db, "workspaceInvites", ws.joinCode), { adminCount: nextAdmins.length });
+          await updateDoc(doc(db, "workspaces", ws.id, "members", mId), { role: promote ? "ADMIN" : "MEMBER", updatedAt: serverTimestamp() });
+          showToast(promote ? "Anggota diangkat menjadi Admin." : "Akses Admin dicabut.");
+        });
+      });
+    }
+
+    function renderEntryCardHtml(entry, ws, membersMap, showMemberHeader, activeMe, allowAdminReview = false) {
+      const m = membersMap[entry.memberId];
+      const mins = Number(entry.durationMinutes || 0);
+      const stClass = entry.status === "APPROVED" ? "badge-approved" : entry.status === "REJECTED" ? "badge-rejected" : "badge-pending";
+      const pay = entry.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
+      const breakdown = entry.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : "-";
+      const isMine = entry.userId === activeMe.userId;
+      const canEditOrCancel = !allowAdminReview && isMine && entry.status === "PENDING";
+      const adminCount = (ws.adminUids || []).length;
+      const blockedSelfReview = allowAdminReview && entry.status === "PENDING" && isMine && adminCount > 1 && !ws.demoMode;
+      const canReview = allowAdminReview && entry.status === "PENDING" && !blockedSelfReview;
+
+      return `
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px; align-items:flex-start;">
+            <div>
+              ${showMemberHeader ? `
+                <div style="font-weight:700;">${esc(entry.memberName)} <span class="badge badge-neutral">${roleLabel(entry.submitterRole || (m ? m.role : "MEMBER"))}</span></div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">${esc(entry.memberDivision)} • ${formatDateId(entry.dateIso)}</div>
+              ` : `
+                <div style="font-weight:700;">${formatDateId(entry.dateIso)}</div>
+              `}
+            </div>
+            <span class="badge ${stClass}">${statusLabel(entry.status)}</span>
+          </div>
+
+          <div class="row-between" style="background:var(--surface-alt); padding:10px 12px; border-radius:12px; margin-bottom:10px;">
+            <div>
+              <div class="mono" style="font-weight:700;">${esc(entry.startTime)} – ${esc(entry.endTime)}</div>
+              ${entry.overnight ? `<div style="font-size:0.74rem; color:var(--primary);">Lintas tengah malam (+1 hari)</div>` : ""}
+            </div>
+            <div style="text-align:right;">
+              <span class="badge badge-primary mono">${formatDuration(mins)}</span>
+              ${ws.rateEnabled && pay > 0 ? `<div class="mono" style="font-size:0.78rem; font-weight:700; color:var(--approved-fg); margin-top:4px;">${formatRupiah(pay)}</div>` : ""}
+            </div>
+          </div>
+
+          ${ws.rateEnabled && breakdown !== "-" ? `<div class="mono" style="font-size:0.74rem; color:var(--primary); margin-bottom:6px;">Rincian Tarif: ${esc(breakdown)}</div>` : ""}
+          <p style="margin:0 0 8px; font-size:0.9rem;">${esc(entry.notes)}</p>
+          ${entry.reviewedByName ? `<div style="font-size:0.78rem; color:var(--text-muted);">Diproses oleh ${esc(entry.reviewedByName)}</div>` : ""}
+          ${entry.status === "REJECTED" && entry.rejectionReason ? `<div class="card card-rejected" style="padding:8px 10px; font-size:0.8rem; margin-top:8px;">Catatan Admin: ${esc(entry.rejectionReason)}</div>` : ""}
+          ${blockedSelfReview ? `<div class="card card-pending" style="padding:8px 10px; font-size:0.78rem; margin-top:8px;">Pengajuan lembur Admin harus disetujui oleh Admin lain dalam tim ini (${adminCount} Admin aktif).</div>` : ""}
+
+          ${canEditOrCancel ? `
+            <div class="row" style="justify-content:flex-end; margin-top:10px;">
+              <button class="btn btn-danger-outline btn-sm btn-cancel-entry" data-eid="${esc(entry.id)}">Batalkan</button>
+              <button class="btn btn-outline btn-sm btn-edit-entry" data-eid="${esc(entry.id)}">Edit</button>
+            </div>
+          ` : ""}
+          ${canReview ? `
+            <div class="row" style="margin-top:12px;">
+              <button class="btn btn-danger-outline btn-sm btn-reject-entry" style="flex:1;" data-eid="${esc(entry.id)}">Tolak</button>
+              <button class="btn btn-success btn-sm btn-approve-entry" style="flex:1;" data-eid="${esc(entry.id)}">Setujui</button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function bindEntryCardButtons(container, ws, me) {
+      container.querySelectorAll(".btn-cancel-entry").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("Batalkan pengajuan lembur ini?")) return;
+          await deleteDoc(doc(db, "workspaces", ws.id, "overtimeEntries", btn.dataset.eid));
+          showToast("Pengajuan lembur dibatalkan.");
+        });
+      });
+      container.querySelectorAll(".btn-edit-entry").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const entry = state.entries.find(e => e.id === btn.dataset.eid);
+          if (entry) openOvertimeModal(entry, ws, me);
+        });
+      });
+      container.querySelectorAll(".btn-approve-entry").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await updateDoc(doc(db, "workspaces", ws.id, "overtimeEntries", btn.dataset.eid), {
+            status: "APPROVED",
+            reviewedByUid: me.userId,
+            reviewedByName: me.fullName,
+            rejectionReason: null,
+            reviewedAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          showToast(`Lembur disetujui oleh ${me.fullName}.`);
+        });
+      });
+      container.querySelectorAll(".btn-reject-entry").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openReasonModal("Tolak Pengajuan Lembur", async (reason) => {
+            await updateDoc(doc(db, "workspaces", ws.id, "overtimeEntries", btn.dataset.eid), {
+              status: "REJECTED",
+              reviewedByUid: me.userId,
+              reviewedByName: me.fullName,
+              rejectionReason: reason,
+              reviewedAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+            showToast("Pengajuan lembur ditolak.");
+          });
+        });
+      });
+    }
+
+    // --- MODALS ---
+    function closeModal() {
+      const root = document.getElementById("modal-root");
+      root.classList.add("hidden");
+      root.innerHTML = "";
+    }
+
+    function showModal(html) {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = `<div class="modal-backdrop"><div class="modal-box">${html}</div></div>`;
+      root.classList.remove("hidden");
+      root.querySelector(".modal-backdrop").addEventListener("click", (ev) => {
+        if (ev.target.classList.contains("modal-backdrop")) closeModal();
+      });
+    }
+
+    function openCreateWorkspaceModal() {
+      showModal(`
+        <h3 style="margin:0 0 12px;">Buat Ruang Kerja Tim Baru (Admin Utama)</h3>
+        <div class="field"><label>Nama Tim / Perusahaan</label><input id="m-team" class="input" placeholder="Contoh: Divisi Engineering" /></div>
+        <div class="field"><label>Nama Lengkap Anda</label><input id="m-name" class="input" value="${esc(state.user.displayName || "")}" /></div>
+        <div class="field"><label>Divisi / Jabatan</label><input id="m-div" class="input" value="Manajemen" /></div>
+        <div class="field"><label>PIN Keamanan 4–6 Digit (Opsional)</label><input id="m-pin" type="password" inputmode="numeric" maxlength="6" class="input" /></div>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn btn-outline" style="flex:1;" id="m-cancel">Batal</button>
+          <button class="btn btn-primary" style="flex:1;" id="m-submit">Buat Tim</button>
+        </div>
+      `);
+      document.getElementById("m-cancel").addEventListener("click", closeModal);
+      document.getElementById("m-submit").addEventListener("click", async () => {
+        const t = document.getElementById("m-team").value.trim();
+        const n = document.getElementById("m-name").value.trim();
+        const d = document.getElementById("m-div").value.trim();
+        const p = document.getElementById("m-pin").value.trim();
+        if (t.length < 2 || n.length < 2) return showToast("Nama tim & nama lengkap wajib diisi.");
+        try {
+          await createWorkspaceAction(t, n, d, p);
+          closeModal();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+
+    function openJoinWorkspaceModal(defaultRole, prefillCode = "") {
+      showModal(`
+        <h3 style="margin:0 0 8px;">${defaultRole === "ADMIN" ? "Gabung sebagai ADMIN (Maks 10)" : "Gabung sebagai ANGGOTA"}</h3>
+        <p style="margin:0 0 12px; font-size:0.82rem; color:var(--text-muted);">
+          Pendaftaran baru masuk antrean persetujuan real-time Admin tim.
+        </p>
+        <div class="chips">
+          <button class="chip ${defaultRole === "MEMBER" ? "active" : ""}" data-r="MEMBER">Anggota (Tanpa Batas)</button>
+          <button class="chip ${defaultRole === "ADMIN" ? "active" : ""}" data-r="ADMIN">Admin (Maks 10)</button>
+        </div>
+        <div class="field"><label>Kode Bergabung Tim</label><input id="j-code" class="input mono" placeholder="LMB-XXXXXX" value="${esc(prefillCode)}" /></div>
+        <div class="field"><label>Nama Lengkap</label><input id="j-name" class="input" value="${esc(state.user.displayName || "")}" /></div>
+        <div class="field"><label>Divisi / Jabatan</label><input id="j-div" class="input" placeholder="Contoh: Operasional / IT" /></div>
+        <div class="field"><label>PIN Keamanan 4–6 Digit (Opsional)</label><input id="j-pin" type="password" inputmode="numeric" maxlength="6" class="input" /></div>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn btn-outline" style="flex:1;" id="j-cancel">Batal</button>
+          <button class="btn btn-primary" style="flex:1;" id="j-submit">Kirim Permintaan</button>
+        </div>
+      `);
+      let chosenRole = defaultRole;
+      document.querySelectorAll(".modal-box .chip[data-r]").forEach(ch => {
+        ch.addEventListener("click", () => {
+          chosenRole = ch.dataset.r;
+          document.querySelectorAll(".modal-box .chip[data-r]").forEach(x => x.classList.toggle("active", x.dataset.r === chosenRole));
+        });
+      });
+      document.getElementById("j-cancel").addEventListener("click", closeModal);
+      document.getElementById("j-submit").addEventListener("click", async () => {
+        try {
+          await joinWorkspaceAction(
+            document.getElementById("j-code").value,
+            document.getElementById("j-name").value,
+            document.getElementById("j-div").value,
+            document.getElementById("j-pin").value,
+            chosenRole
+          );
+          closeModal();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+
+    function openOvertimeModal(editingEntry, ws, me) {
+      const dateVal = editingEntry ? editingEntry.dateIso : todayIso();
+      const startVal = editingEntry ? editingEntry.startTime : "18:00";
+      const endVal = editingEntry ? editingEntry.endTime : "21:00";
+      const notesVal = editingEntry ? editingEntry.notes : "";
+      showModal(`
+        <h3 style="margin:0 0 12px;">${editingEntry ? "Edit Catatan Lembur" : "Catat Jam Lembur Baru"}</h3>
+        <div class="field"><label>Tanggal Lembur</label><input id="o-date" type="date" class="input" value="${esc(dateVal)}" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Jam Mulai</label><input id="o-start" type="time" class="input mono" value="${esc(startVal)}" /></div>
+          <div class="field"><label>Jam Selesai</label><input id="o-end" type="time" class="input mono" value="${esc(endVal)}" /></div>
+        </div>
+        <div id="o-preview" class="badge badge-primary mono" style="margin-bottom:12px;"></div>
+        <div class="field"><label>Keterangan Tugas / Pekerjaan</label><textarea id="o-notes" placeholder="Contoh: Maintenance server produksi">${esc(notesVal)}</textarea></div>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn btn-outline" style="flex:1;" id="o-cancel">Batal</button>
+          <button class="btn btn-primary" style="flex:1;" id="o-submit">Simpan</button>
+        </div>
+      `);
+      function refreshPreview() {
+        const res = calculateDuration(document.getElementById("o-start").value, document.getElementById("o-end").value);
+        document.getElementById("o-preview").textContent =
+          `Durasi: ${formatDuration(res.minutes)}${res.overnight ? " (Lintas Tengah Malam +1 hr)" : ""}`;
+      }
+      refreshPreview();
+      document.getElementById("o-start").addEventListener("input", refreshPreview);
+      document.getElementById("o-end").addEventListener("input", refreshPreview);
+      document.getElementById("o-cancel").addEventListener("click", closeModal);
+      document.getElementById("o-submit").addEventListener("click", async () => {
+        const d = document.getElementById("o-date").value;
+        const s = document.getElementById("o-start").value;
+        const e = document.getElementById("o-end").value;
+        const n = document.getElementById("o-notes").value.trim();
+        const dur = calculateDuration(s, e);
+        if (!d || dur.minutes < 1 || !n) return showToast("Lengkapi tanggal, jam lembur, dan keterangan tugas.");
+        try {
+          if (editingEntry) {
+            await updateDoc(doc(db, "workspaces", ws.id, "overtimeEntries", editingEntry.id), {
+              dateIso: d,
+              startTime: s,
+              endTime: e,
+              durationMinutes: dur.minutes,
+              overnight: dur.overnight,
+              notes: n,
+              updatedAt: serverTimestamp()
+            });
+            showToast("Catatan lembur diperbarui.");
+          } else {
+            const entryId = generateId("ot");
+            const memberUids = Array.from(new Set([...(ws.memberUids || []), me.userId]));
+            await setDoc(doc(db, "workspaces", ws.id, "overtimeEntries", entryId), {
+              workspaceId: ws.id,
+              userId: me.userId,
+              memberId: me.id,
+              memberName: me.fullName,
+              memberDivision: me.division,
+              submitterRole: me.role || "MEMBER",
+              dateIso: d,
+              startTime: s,
+              endTime: e,
+              durationMinutes: dur.minutes,
+              overnight: dur.overnight,
+              notes: n,
+              status: "PENDING",
+              memberUids,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+            showToast("Pengajuan lembur dicatat (Menunggu Persetujuan).");
+          }
+          closeModal();
+        } catch (err) {
+          showToast("Gagal menyimpan: " + err.message);
+        }
+      });
+    }
+
+    function openReasonModal(title, onConfirm) {
+      showModal(`
+        <h3 style="margin:0 0 10px;">${esc(title)}</h3>
+        <div class="field"><label>Alasan Penolakan (Wajib)</label><textarea id="r-reason" placeholder="Tuliskan alasan singkat..."></textarea></div>
+        <div class="row">
+          <button class="btn btn-outline" style="flex:1;" id="r-cancel">Batal</button>
+          <button class="btn btn-danger" style="flex:1;" id="r-submit">Tolak</button>
+        </div>
+      `);
+      document.getElementById("r-cancel").addEventListener("click", closeModal);
+      document.getElementById("r-submit").addEventListener("click", async () => {
+        const reason = document.getElementById("r-reason").value.trim();
+        if (!reason) return showToast("Alasan penolakan wajib diisi.");
+        await onConfirm(reason);
+        closeModal();
+      });
+    }
+
+    // --- WHATSAPP, PRINT A4 PDF & ZERO-DEP XLSX EXPORT ---
+    function buildWhatsAppSummary(ws, scopeLabel, periodLabel, entries, membersMap, totalApprovedMins, totalApprovedPay) {
+      const lines = [
+        "*RINGKASAN JAM LEMBUR*",
+        `Tim: *${ws.name}*`,
+        `Anggota: *${scopeLabel}*`,
+        `Periode: *${periodLabel}*`
+      ];
+      if (ws.rateEnabled) lines.push(`Skema Tarif: *${describeRateSummary(ws)}*`);
+      lines.push("--------------------------------");
+      if (!entries.length) {
+        lines.push("_Belum ada catatan lembur pada periode ini._");
+      } else {
+        entries.slice(0, 25).forEach(e => {
+          const m = membersMap[e.memberId];
+          const mins = Number(e.durationMinutes || 0);
+          const pay = (ws.rateEnabled && e.status === "APPROVED") ? calculateEntryPay(mins, ws, m) : 0;
+          lines.push(`• ${formatDateId(e.dateIso)} | ${e.startTime}–${e.endTime}${e.overnight ? " (+1 hari)" : ""} (${formatDuration(mins)}${pay > 0 ? " • " + formatRupiah(pay) : ""}) [${statusLabel(e.status)}]`);
+          lines.push(`  ${e.memberName} (${roleLabel(e.submitterRole || m?.role)}) — ${e.notes}`);
+        });
+      }
+      lines.push("--------------------------------");
+      lines.push(`*Total Disetujui: ${formatDuration(totalApprovedMins)}*`);
+      if (ws.rateEnabled && totalApprovedPay > 0) lines.push(`*Total Upah Lembur: ${formatRupiah(totalApprovedPay)}*`);
+      lines.push("_Dikirim via Catat Lembur Portal Web_");
+      return lines.join("\n");
+    }
+
+    function shareWhatsAppText(text) {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    }
+
+    function printA4Report(ws, periodLabel, summaries, entries, membersMap) {
+      const showPay = !!ws.rateEnabled;
+      const printedAt = new Date().toLocaleString("id-ID");
+      const totalMins = entries.filter(e => e.status === "APPROVED").reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+      const totalPay = entries.filter(e => e.status === "APPROVED").reduce((s, e) => s + calculateEntryPay(Number(e.durationMinutes || 0), ws, membersMap[e.memberId]), 0);
+
+      document.getElementById("print-area").innerHTML = `
+        <div class="print-kop">
+          <h1>LAPORAN REKAP LEMBUR — ${esc(ws.name.toUpperCase())}</h1>
+          <p>Periode: ${esc(periodLabel)} • Dicetak: ${esc(printedAt)} • ${esc(describeRateSummary(ws))}</p>
+        </div>
+
+        <div class="print-section">1. Ringkasan Rekap Per Anggota</div>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Nama Anggota</th>
+              <th>Divisi</th>
+              <th>Peran</th>
+              <th>Disetujui</th>
+              <th>Jam Desimal</th>
+              ${showPay ? "<th>Total Upah Lembur (Rp)</th>" : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${summaries.map(s => `
+              <tr>
+                <td>${esc(s.member.fullName)}</td>
+                <td>${esc(s.member.division)}</td>
+                <td>${roleLabel(s.member.role)}</td>
+                <td>${formatDuration(s.approvedMinutes)}</td>
+                <td>${formatDecimalHours(s.approvedMinutes)}</td>
+                ${showPay ? `<td>${formatRupiah(s.approvedPay)}</td>` : ""}
+              </tr>
+            `).join("")}
+            <tr class="print-sum">
+              <td colspan="3">TOTAL / SUM TIM</td>
+              <td>${formatDuration(totalMins)}</td>
+              <td>${formatDecimalHours(totalMins)}</td>
+              ${showPay ? `<td>${formatRupiah(totalPay)}</td>` : ""}
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="print-section">2. Rincian Catatan Lembur</div>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Nama Anggota</th>
+              <th>Peran</th>
+              <th>Mulai–Selesai</th>
+              <th>Durasi</th>
+              <th>Status</th>
+              <th>Admin Penyetuju</th>
+              ${showPay ? "<th>Rincian Tarif & Total Upah (Rp)</th>" : "<th>Catatan</th>"}
+            </tr>
+          </thead>
+          <tbody>
+            ${entries.map(e => {
+              const m = membersMap[e.memberId];
+              const mins = Number(e.durationMinutes || 0);
+              const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
+              const brk = e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : e.notes;
+              return `
+                <tr>
+                  <td>${esc(e.dateIso)}</td>
+                  <td>${esc(e.memberName)}</td>
+                  <td>${roleLabel(e.submitterRole || m?.role)}</td>
+                  <td>${esc(e.startTime)}–${esc(e.endTime)}${e.overnight ? "*" : ""}</td>
+                  <td>${formatDuration(mins)}</td>
+                  <td>${statusLabel(e.status)}</td>
+                  <td>${esc(e.reviewedByName || "-")}</td>
+                  ${showPay ? `<td><strong>${pay > 0 ? formatRupiah(pay) : "-"}</strong><br>${esc(brk)}</td>` : `<td>${esc(e.notes)}</td>`}
+                </tr>
+              `;
+            }).join("")}
+            <tr class="print-sum">
+              <td colspan="4">TOTAL / SUM (DISETUJUI)</td>
+              <td>${formatDuration(totalMins)}</td>
+              <td colspan="2">${formatDecimalHours(totalMins)} jam</td>
+              ${showPay ? `<td>${formatRupiah(totalPay)}</td>` : "<td></td>"}
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="print-signs">
+          <div class="print-sign-box">
+            <div>Mengetahui / Menyetujui,</div>
+            <div>Pimpinan / HRD</div>
+            <div class="print-sign-space"></div>
+            <div>( ____________________ )</div>
+          </div>
+          <div class="print-sign-box">
+            <div>Disiapkan Oleh,</div>
+            <div>Admin Tim ${esc(ws.name)}</div>
+            <div class="print-sign-space"></div>
+            <div>( ____________________ )</div>
+          </div>
+        </div>
+      `;
+      setTimeout(() => window.print(), 120);
+    }
+
+    // Zero-dependency OOXML .xlsx generator (ZIP Store + CRC32)
+    function downloadXlsx(ws, periodLabel, summaries, entries, membersMap) {
+      const showPay = !!ws.rateEnabled;
+      const totalMins = entries.filter(e => e.status === "APPROVED").reduce((s, e) => s + Number(e.durationMinutes || 0), 0);
+      const totalPay = entries.filter(e => e.status === "APPROVED").reduce((s, e) => s + calculateEntryPay(Number(e.durationMinutes || 0), ws, membersMap[e.memberId]), 0);
+
+      const s1 = [
+        [`LAPORAN REKAP JAM LEMBUR - ${ws.name}`],
+        [`Periode: ${periodLabel}`, `Dicetak: ${new Date().toLocaleString("id-ID")}`, describeRateSummary(ws)],
+        [],
+        ["Nama Anggota", "Divisi", "Peran", "Durasi Disetujui", "Jam Desimal", ...(showPay ? ["Total Upah Lembur (Rp)"] : [])],
+        ...summaries.map(s => [
+          s.member.fullName, s.member.division, roleLabel(s.member.role),
+          formatDuration(s.approvedMinutes), formatDecimalHours(s.approvedMinutes),
+          ...(showPay ? [formatRupiah(s.approvedPay)] : [])
+        ]),
+        ["TOTAL / SUM", "", "", formatDuration(totalMins), formatDecimalHours(totalMins), ...(showPay ? [formatRupiah(totalPay)] : [])],
+        [],
+        ["KOLOM TANDA TANGAN", "", "Mengetahui (Pimpinan / HRD)", "", "Disiapkan (Admin Tim)"],
+        [], [],
+        ["", "", "( ____________________ )", "", "( ____________________ )"]
+      ];
+
+      const s2 = [
+        [`RINCIAN CATATAN LEMBUR - ${ws.name} (${periodLabel})`],
+        [],
+        ["Tanggal", "Nama Anggota", "Peran", "Jam Mulai–Selesai", "Durasi", "Jam Desimal", "Status Persetujuan", "Nama Admin Penyetuju", ...(showPay ? ["Rincian Tarif", "Total Upah Lembur (Rp)"] : []), "Keterangan Tugas"],
+        ...entries.map(e => {
+          const m = membersMap[e.memberId];
+          const mins = Number(e.durationMinutes || 0);
+          const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
+          return [
+            e.dateIso, e.memberName, roleLabel(e.submitterRole || m?.role),
+            `${e.startTime}–${e.endTime}${e.overnight ? " (+1 hr)" : ""}`,
+            formatDuration(mins), formatDecimalHours(mins), statusLabel(e.status), e.reviewedByName || "-",
+            ...(showPay ? [e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : "-", pay > 0 ? formatRupiah(pay) : "-"] : []),
+            e.notes
+          ];
+        }),
+        ["TOTAL / SUM (Disetujui)", "", "", "", formatDuration(totalMins), formatDecimalHours(totalMins), "", "", ...(showPay ? ["-", formatRupiah(totalPay)] : []), ""],
+        [],
+        ["KOLOM TANDA TANGAN", "", "Mengetahui (Pimpinan / HRD)", "", "Disiapkan (Admin Tim)"],
+        [], [],
+        ["", "", "( ____________________ )", "", "( ____________________ )"]
+      ];
+
+      const xmlEsc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const colName = (idx) => { let n = idx + 1, s = ""; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+      const sheetXml = (rows) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>` +
+        rows.map((cols, r) => `<row r="${r + 1}">` + cols.map((v, c) => `<c r="${colName(c)}${r + 1}" t="inlineStr"><is><t>${xmlEsc(v)}</t></is></c>`).join("") + `</row>`).join("") +
+        `</sheetData></worksheet>`;
+
+      const files = [
+        { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>` },
+        { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+        { name: "xl/workbook.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Rekap Anggota" sheetId="1" r:id="rId1"/><sheet name="Rincian Lembur" sheetId="2" r:id="rId2"/></sheets></workbook>` },
+        { name: "xl/_rels/workbook.xml.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>` },
+        { name: "xl/worksheets/sheet1.xml", data: sheetXml(s1) },
+        { name: "xl/worksheets/sheet2.xml", data: sheetXml(s2) }
+      ];
+
+      const blob = buildZipBlob(files);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `rekap_lembur_${ws.joinCode}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      showToast("File Excel (.xlsx) berhasil diunduh.");
+    }
+
+    const crcTable = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c;
+      }
+      return t;
+    })();
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    function buildZipBlob(files) {
+      const enc = new TextEncoder();
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const f of files) {
+        const nameB = enc.encode(f.name);
+        const dataB = enc.encode(f.data);
+        const crc = crc32(dataB);
+        const lh = new Uint8Array(30 + nameB.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataB.length, true);
+        lv.setUint32(22, dataB.length, true);
+        lv.setUint16(26, nameB.length, true);
+        lh.set(nameB, 30);
+        locals.push(lh, dataB);
+
+        const ch = new Uint8Array(46 + nameB.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataB.length, true);
+        cv.setUint32(24, dataB.length, true);
+        cv.setUint16(28, nameB.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameB, 46);
+        centrals.push(ch);
+        offset += lh.length + dataB.length;
+      }
+      const centralSize = centrals.reduce((s, c) => s + c.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...locals, ...centrals, eocd], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+    }
+  </script>
+</body>
+</html>

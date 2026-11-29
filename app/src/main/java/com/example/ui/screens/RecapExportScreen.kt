@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +21,11 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +56,7 @@ import com.example.ui.components.AppIcons
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.MemberRoleBadge
 import com.example.ui.components.OvertimeEntryCard
+import com.example.ui.components.SoftNeumorphicCard
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.WhatsAppGreen
@@ -60,6 +65,7 @@ import com.example.util.OvertimeTimeUtils
 import com.example.util.ReportExportUtils
 import com.example.viewmodel.RecapFilterState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecapExportScreen(
     workspace: Workspace,
@@ -71,6 +77,8 @@ fun RecapExportScreen(
     filteredEntries: List<OvertimeEntry>,
     showPayEstimate: Boolean,
     onSelectPeriod: (RecapPeriod) -> Unit,
+    onSelectSpecificDate: (String) -> Unit,
+    onSelectWeekOffset: (Int) -> Unit,
     onSelectYearMonth: (String) -> Unit,
     onSelectMemberFilter: (String?) -> Unit,
     onShowMessage: (String) -> Unit
@@ -79,22 +87,20 @@ fun RecapExportScreen(
     val statusColors = LocalStatusColors.current
     val isAdmin = activeMember.parsedRole.isAdminRole
 
+    var showDatePicker by remember { mutableStateOf(false) }
+    var weekDropdownExpanded by remember { mutableStateOf(false) }
     var monthDropdownExpanded by remember { mutableStateOf(false) }
     var memberDropdownExpanded by remember { mutableStateOf(false) }
 
+    val membersById = remember(allMembers) { allMembers.associateBy { it.id } }
     val totalApprovedMinutes = remember(summaries) { summaries.sumOf { it.approvedPeriodMinutes } }
     val totalPendingMinutes = remember(summaries) { summaries.sumOf { it.pendingPeriodMinutes } }
     val totalApprovedPay = remember(summaries) { summaries.sumOf { it.approvedPeriodPay } }
-    val anyRateActive = remember(showPayEstimate, summaries) {
-        showPayEstimate && summaries.any { it.effectiveHourlyRate > 0L }
-    }
-    val ratesByMember = remember(summaries) {
-        summaries.associate { it.memberId to it.effectiveHourlyRate }
-    }
+    val showPay = workspace.rateEnabled && showPayEstimate
 
     val selectedMemberLabel = remember(filterState.selectedMemberId, allMembers, isAdmin, activeMember) {
         if (!isAdmin) activeMember.fullName
-        else if (filterState.selectedMemberId == null) "Semua Anggota (${allMembers.size})"
+        else if (filterState.selectedMemberId == null) "Semua Tim (${allMembers.size})"
         else allMembers.firstOrNull { it.id == filterState.selectedMemberId }?.fullName ?: "Anggota Dipilih"
     }
 
@@ -103,11 +109,11 @@ fun RecapExportScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Period Filter Chips
+        // Period Filter Chips (Hari Ini, Pilih Tanggal, Mingguan, Bulanan, Semua Waktu)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = if (isAdmin) "Rekap Lembur Tim & Ekspor" else "Rekap & Ekspor Pribadi",
+                    text = if (isAdmin) "Laporan Lembur Tim & Ekspor" else "Laporan & Ekspor Pribadi",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -118,8 +124,10 @@ fun RecapExportScreen(
                             selected = filterState.period == period,
                             onClick = {
                                 onSelectPeriod(period)
-                                if (period == RecapPeriod.CUSTOM_MONTH) {
-                                    monthDropdownExpanded = true
+                                when (period) {
+                                    RecapPeriod.SPECIFIC_DATE -> showDatePicker = true
+                                    RecapPeriod.CUSTOM_MONTH -> monthDropdownExpanded = true
+                                    else -> Unit
                                 }
                             },
                             label = { Text(period.label) },
@@ -128,47 +136,110 @@ fun RecapExportScreen(
                     }
                 }
 
-                // Month Selector (visible when Pilih Bulan is selected) & Member Filter (Admin only)
+                // Contextual Sub-Selector (Date / Week / Month) & Member Filter
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (filterState.period == RecapPeriod.CUSTOM_MONTH) {
-                        Box(modifier = Modifier.weight(1f)) {
+                    when (filterState.period) {
+                        RecapPeriod.SPECIFIC_DATE -> {
                             OutlinedButton(
-                                onClick = { monthDropdownExpanded = true },
+                                onClick = { showDatePicker = true },
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("select_custom_month_button")
+                                    .weight(1f)
+                                    .testTag("select_specific_date_button")
                             ) {
                                 Icon(
-                                    imageVector = AppIcons.CalendarMonth,
+                                    imageVector = AppIcons.CalendarToday,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = OvertimeTimeUtils.formatYearMonthIndonesian(filterState.selectedYearMonth),
+                                    text = OvertimeTimeUtils.formatDateIndonesian(filterState.selectedDateIso),
                                     maxLines = 1
                                 )
-                                Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
                             }
-                            DropdownMenu(
-                                expanded = monthDropdownExpanded,
-                                onDismissRequest = { monthDropdownExpanded = false }
-                            ) {
-                                OvertimeTimeUtils.recentYearMonths(12).forEach { ym ->
-                                    DropdownMenuItem(
-                                        text = { Text(OvertimeTimeUtils.formatYearMonthIndonesian(ym)) },
-                                        onClick = {
-                                            monthDropdownExpanded = false
-                                            onSelectYearMonth(ym)
-                                        }
+                        }
+
+                        RecapPeriod.THIS_WEEK -> {
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { weekDropdownExpanded = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("select_week_offset_button")
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.CalendarToday,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
                                     )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = OvertimeTimeUtils.formatWeekSelectionLabel(filterState.selectedWeekOffset),
+                                        maxLines = 1
+                                    )
+                                    Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
+                                }
+                                DropdownMenu(
+                                    expanded = weekDropdownExpanded,
+                                    onDismissRequest = { weekDropdownExpanded = false }
+                                ) {
+                                    listOf(-1, 0, 1, 2, 3).forEach { offset ->
+                                        DropdownMenuItem(
+                                            text = { Text(OvertimeTimeUtils.formatWeekSelectionLabel(offset)) },
+                                            onClick = {
+                                                weekDropdownExpanded = false
+                                                onSelectWeekOffset(offset)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        RecapPeriod.CUSTOM_MONTH -> {
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { monthDropdownExpanded = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("select_custom_month_button")
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.CalendarMonth,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = OvertimeTimeUtils.formatYearMonthIndonesian(filterState.selectedYearMonth),
+                                        maxLines = 1
+                                    )
+                                    Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
+                                }
+                                DropdownMenu(
+                                    expanded = monthDropdownExpanded,
+                                    onDismissRequest = { monthDropdownExpanded = false }
+                                ) {
+                                    OvertimeTimeUtils.recentYearMonths(12).forEach { ym ->
+                                        DropdownMenuItem(
+                                            text = { Text(OvertimeTimeUtils.formatYearMonthIndonesian(ym)) },
+                                            onClick = {
+                                                monthDropdownExpanded = false
+                                                onSelectYearMonth(ym)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> Unit
                     }
 
                     if (isAdmin) {
@@ -194,7 +265,7 @@ fun RecapExportScreen(
                                 onDismissRequest = { memberDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Semua Anggota (${allMembers.size})") },
+                                    text = { Text("Semua Tim (${allMembers.size})") },
                                     onClick = {
                                         memberDropdownExpanded = false
                                         onSelectMemberFilter(null)
@@ -202,7 +273,7 @@ fun RecapExportScreen(
                                 )
                                 allMembers.forEach { m ->
                                     DropdownMenuItem(
-                                        text = { Text("${m.fullName} (${m.division})") },
+                                        text = { Text("${m.fullName} (${m.parsedRole.label})") },
                                         onClick = {
                                             memberDropdownExpanded = false
                                             onSelectMemberFilter(m.id)
@@ -216,12 +287,10 @@ fun RecapExportScreen(
             }
         }
 
-        // Totals Banner + Export Buttons (.xlsx, .pdf, WhatsApp)
+        // Totals Banner + Export Buttons (.xlsx, A4 PDF, WhatsApp)
         item {
-            Surface(
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -233,7 +302,7 @@ fun RecapExportScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Total Disetujui • $periodLabel",
                                 style = MaterialTheme.typography.labelMedium,
@@ -263,7 +332,7 @@ fun RecapExportScreen(
                         }
                     }
 
-                    if (anyRateActive) {
+                    if (showPay) {
                         Surface(
                             color = statusColors.approvedContainer.copy(alpha = 0.72f),
                             contentColor = statusColors.onApprovedContainer,
@@ -277,19 +346,26 @@ fun RecapExportScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Payments,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Payments,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Total Estimasi Upah Lembur",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                     Text(
-                                        text = "Total Estimasi Jasa Lembur",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold
+                                        text = OvertimeTimeUtils.describeRateSummary(workspace),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColors.onApprovedContainer.copy(alpha = 0.8f)
                                     )
                                 }
                                 Text(
@@ -304,7 +380,6 @@ fun RecapExportScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Export Excel (.xlsx) & PDF Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -314,11 +389,12 @@ fun RecapExportScreen(
                                 try {
                                     val file = ReportExportUtils.exportToXlsx(
                                         context = context,
-                                        workspaceName = workspace.name,
+                                        workspace = workspace,
                                         periodLabel = periodLabel,
                                         summaries = summaries,
                                         entries = filteredEntries,
-                                        includePayEstimate = anyRateActive
+                                        membersById = membersById,
+                                        includePayEstimate = showPay
                                     )
                                     ReportExportUtils.shareFile(
                                         context = context,
@@ -350,17 +426,18 @@ fun RecapExportScreen(
                                 try {
                                     val file = ReportExportUtils.exportToPdf(
                                         context = context,
-                                        workspaceName = workspace.name,
+                                        workspace = workspace,
                                         periodLabel = periodLabel,
                                         summaries = summaries,
                                         entries = filteredEntries,
-                                        includePayEstimate = anyRateActive
+                                        membersById = membersById,
+                                        includePayEstimate = showPay
                                     )
                                     ReportExportUtils.shareFile(
                                         context = context,
                                         file = file,
                                         mimeType = "application/pdf",
-                                        chooserTitle = "Simpan / Cetak Laporan PDF"
+                                        chooserTitle = "Simpan / Cetak Laporan PDF A4"
                                     )
                                 } catch (e: Exception) {
                                     onShowMessage("Gagal mengekspor PDF: ${e.localizedMessage}")
@@ -374,28 +451,25 @@ fun RecapExportScreen(
                         ) {
                             Icon(
                                 imageVector = AppIcons.PictureAsPdf,
-                                contentDescription = "Ekspor PDF",
+                                contentDescription = "Ekspor PDF A4",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("PDF")
+                            Text("PDF (A4)")
                         }
                     }
 
-                    // Send Formatted Summary to WhatsApp
                     Button(
                         onClick = {
-                            val singleRate = summaries.singleOrNull()?.effectiveHourlyRate?.takeIf { it > 0L }
                             val msg = ReportExportUtils.buildWhatsAppSummaryMessage(
-                                workspaceName = workspace.name,
+                                workspace = workspace,
                                 scopeLabel = selectedMemberLabel,
                                 periodLabel = periodLabel,
                                 entries = filteredEntries,
+                                membersById = membersById,
                                 approvedMinutes = totalApprovedMinutes,
                                 pendingMinutes = totalPendingMinutes,
-                                includePayEstimate = anyRateActive,
-                                memberRatesById = ratesByMember,
-                                singleMemberHourlyRate = singleRate,
+                                includePayEstimate = showPay,
                                 totalApprovedPay = totalApprovedPay
                             )
                             ReportExportUtils.shareTextToWhatsApp(context, msg)
@@ -422,7 +496,7 @@ fun RecapExportScreen(
             }
         }
 
-        // Per-Member Recap Breakdown Table/Cards (Weekly & Monthly Approved Hours)
+        // Per-Member Recap Breakdown Table/Cards
         item {
             Text(
                 text = "Rekap Per Anggota (Mingguan & Bulanan)",
@@ -435,15 +509,17 @@ fun RecapExportScreen(
             item {
                 EmptyStateCard(
                     title = "Belum Ada Data Anggota",
-                    subtitle = "Data rekap akan tampil otomatis setelah anggota bergabung dan mencatat lembur."
+                    subtitle = "Data rekap akan tampil otomatis setelah anggota disetujui dan mencatat lembur."
                 )
             }
         } else {
             items(summaries, key = { it.memberId }) { s ->
                 MemberRecapCard(
+                    workspace = workspace,
+                    member = membersById[s.memberId],
                     summary = s,
                     periodLabel = periodLabel,
-                    showPayEstimate = showPayEstimate
+                    showPayEstimate = showPay
                 )
             }
         }
@@ -462,36 +538,70 @@ fun RecapExportScreen(
             item {
                 EmptyStateCard(
                     title = "Tidak Ada Catatan pada Periode Ini",
-                    subtitle = "Coba ubah filter periode atau anggota untuk melihat riwayat lembur lainnya."
+                    subtitle = "Coba ubah filter tanggal, minggu, bulan, atau anggota untuk melihat riwayat lembur lainnya."
                 )
             }
         } else {
             items(filteredEntries, key = { "recap_${it.id}" }) { entry ->
-                val rate = ratesByMember[entry.memberId] ?: 0L
-                val entryPay = if (anyRateActive && rate > 0L && entry.parsedStatus == OvertimeStatus.APPROVED) {
-                    OvertimeTimeUtils.calculateOvertimePay(entry.durationMinutes.toInt(), rate)
+                val member = membersById[entry.memberId]
+                val isApproved = entry.parsedStatus == OvertimeStatus.APPROVED
+                val entryPay = if (showPay && isApproved) {
+                    OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
                 } else null
+                val breakdown = if (showPay && isApproved) {
+                    OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
+                } else null
+
                 OvertimeEntryCard(
                     entry = entry,
                     showMemberHeader = isAdmin,
-                    estimatedPayRupiah = entryPay
+                    estimatedPayRupiah = entryPay,
+                    rateBreakdownLabel = breakdown
                 )
             }
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = OvertimeTimeUtils.parseIsoToMillis(filterState.selectedDateIso)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onSelectSpecificDate(OvertimeTimeUtils.formatDateMillisToIso(millis))
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Pilih Tanggal")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Batal")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }
 
 @Composable
 private fun MemberRecapCard(
+    workspace: Workspace,
+    member: WorkspaceMember?,
     summary: MemberOvertimeSummary,
     periodLabel: String,
     showPayEstimate: Boolean
 ) {
     val statusColors = LocalStatusColors.current
-    Surface(
+    SoftNeumorphicCard(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -539,7 +649,7 @@ private fun MemberRecapCard(
                 )
             }
 
-            if (showPayEstimate && summary.effectiveHourlyRate > 0L) {
+            if (showPayEstimate && workspace.rateEnabled) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -554,12 +664,12 @@ private fun MemberRecapCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Total Estimasi Jasa Lembur",
+                                text = "Total Estimasi Upah Lembur",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Tarif: ${OvertimeTimeUtils.formatRupiah(summary.effectiveHourlyRate)}/jam",
+                                text = OvertimeTimeUtils.describeRateSummary(workspace, member),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = statusColors.onApprovedContainer.copy(alpha = 0.8f)
                             )

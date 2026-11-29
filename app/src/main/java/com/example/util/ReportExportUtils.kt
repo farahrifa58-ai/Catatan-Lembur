@@ -11,6 +11,8 @@ import androidx.core.content.FileProvider
 import com.example.model.MemberOvertimeSummary
 import com.example.model.OvertimeEntry
 import com.example.model.OvertimeStatus
+import com.example.model.Workspace
+import com.example.model.WorkspaceMember
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -33,28 +35,40 @@ object ReportExportUtils {
             .ifBlank { "catat_lembur" }
     }
 
+    private fun resolveRoleLabel(entry: OvertimeEntry, membersById: Map<String, WorkspaceMember>): String {
+        val member = membersById[entry.memberId]
+        return when {
+            !entry.submitterRole.isNullOrBlank() -> entry.parsedSubmitterRole.label
+            member != null -> member.parsedRole.label
+            else -> "Anggota"
+        }
+    }
+
     /**
      * Generates a standards-compliant Office Open XML (.xlsx) workbook with two sheets:
-     * Sheet 1: Rekap Anggota (Weekly, Monthly, Period Approved & Pending totals + optional Rupiah estimates)
-     * Sheet 2: Rincian Lembur (Detailed log of every entry with status, admin reviewer & optional Rupiah estimates)
+     * Sheet 1: Rekap Anggota (Weekly, Monthly, Period Approved & Pending totals + optional Rupiah + SUM & Signatures)
+     * Sheet 2: Rincian Lembur (Detailed log with Role, Start-End, Duration, Status, Reviewer, Rate Breakdown & Pay + SUM & Signatures)
      */
     fun exportToXlsx(
         context: Context,
-        workspaceName: String,
+        workspace: Workspace,
         periodLabel: String,
         summaries: List<MemberOvertimeSummary>,
         entries: List<OvertimeEntry>,
+        membersById: Map<String, WorkspaceMember> = emptyMap(),
         includePayEstimate: Boolean = false
     ): File {
-        val fileName = "rekap_lembur_${sanitizeFileName(workspaceName)}_${System.currentTimeMillis()}.xlsx"
+        val fileName = "rekap_lembur_${sanitizeFileName(workspace.name)}_${System.currentTimeMillis()}.xlsx"
         val outFile = File(exportsDir(context), fileName)
 
-        val showPay = includePayEstimate && summaries.any { it.effectiveHourlyRate > 0L }
-        val ratesByMember = summaries.associate { it.memberId to it.effectiveHourlyRate }
+        val showPay = includePayEstimate && workspace.rateEnabled
+        val printedAt = OvertimeTimeUtils.currentTimestampReadable()
 
-        val summaryRows = buildList<List<String>> {
-            add(listOf("LAPORAN REKAP JAM LEMBUR - $workspaceName"))
-            add(listOf("Periode: $periodLabel", "Diekspor: ${OvertimeTimeUtils.currentTimestampReadable()}"))
+        val summaryRows = mutableListOf<List<String>>()
+        val summaryTotalRowIndex: Int
+        summaryRows.apply {
+            add(listOf("LAPORAN REKAP JAM LEMBUR - ${workspace.name}"))
+            add(listOf("Periode: $periodLabel", "Diekspor: $printedAt", if (showPay) OvertimeTimeUtils.describeRateSummary(workspace) else "Mode Jam Murni"))
             add(emptyList())
             val headers = mutableListOf(
                 "Nama Anggota",
@@ -70,13 +84,14 @@ object ReportExportUtils {
                 "Jumlah Ditolak"
             )
             if (showPay) {
-                headers.add("Tarif/Jam (Rp)")
+                headers.add("Skema Tarif")
                 headers.add("Estimasi Bulan Ini (Rp)")
-                headers.add("Total Jasa Lembur ($periodLabel)")
+                headers.add("Total Upah Lembur ($periodLabel)")
             }
             add(headers)
 
             summaries.forEach { s ->
+                val member = membersById[s.memberId]
                 val row = mutableListOf(
                     s.memberName,
                     s.division,
@@ -91,18 +106,17 @@ object ReportExportUtils {
                     s.rejectedCount.toString()
                 )
                 if (showPay) {
-                    row.add(if (s.effectiveHourlyRate > 0L) OvertimeTimeUtils.formatRupiah(s.effectiveHourlyRate) else "-")
-                    row.add(if (s.effectiveHourlyRate > 0L) OvertimeTimeUtils.formatRupiah(s.approvedMonthPay) else "-")
-                    row.add(if (s.effectiveHourlyRate > 0L) OvertimeTimeUtils.formatRupiah(s.approvedPeriodPay) else "-")
+                    row.add(OvertimeTimeUtils.describeRateSummary(workspace, member))
+                    row.add(OvertimeTimeUtils.formatRupiah(s.approvedMonthPay))
+                    row.add(OvertimeTimeUtils.formatRupiah(s.approvedPeriodPay))
                 }
                 add(row)
             }
 
             val totalApproved = summaries.sumOf { it.approvedPeriodMinutes }
             val totalPending = summaries.sumOf { it.pendingPeriodMinutes }
-            add(emptyList())
             val totalRow = mutableListOf(
-                "TOTAL TIM",
+                "TOTAL / SUM",
                 "",
                 "",
                 OvertimeTimeUtils.formatDuration(summaries.sumOf { it.approvedWeekMinutes }),
@@ -120,56 +134,105 @@ object ReportExportUtils {
                 totalRow.add(OvertimeTimeUtils.formatRupiah(summaries.sumOf { it.approvedPeriodPay }))
             }
             add(totalRow)
+            summaryTotalRowIndex = size
+
+            add(emptyList())
+            add(listOf("KOLOM TANDA TANGAN", "", "", "", "Mengetahui / Menyetujui,", "", "", "Disiapkan Oleh,"))
+            add(emptyList())
+            add(emptyList())
+            add(listOf("", "", "", "", "( ____________________ )", "", "", "( ____________________ )"))
+            add(listOf("", "", "", "", "Pimpinan / HRD", "", "", "Admin Tim ${workspace.name}"))
         }
 
-        val detailRows = buildList<List<String>> {
-            add(listOf("RINCIAN LEMBUR - $workspaceName ($periodLabel)"))
+        val detailRows = mutableListOf<List<String>>()
+        val detailTotalRowIndex: Int
+        detailRows.apply {
+            add(listOf("RINCIAN CATATAN LEMBUR - ${workspace.name}"))
+            add(listOf("Periode: $periodLabel", "Diekspor: $printedAt"))
             add(emptyList())
             val headers = mutableListOf(
                 "Tanggal",
                 "Nama Anggota",
                 "Divisi",
-                "Jam Mulai",
-                "Jam Selesai",
-                "Lintas Malam",
-                "Durasi",
+                "Peran (Admin/Anggota)",
+                "Jam Mulai–Selesai",
+                "Durasi Jam",
                 "Jam Desimal",
-                "Status",
-                "Diproses Oleh",
-                "Keterangan Tugas",
-                "Catatan Penolakan"
+                "Status Persetujuan",
+                "Nama Admin Penyetuju"
             )
             if (showPay) {
-                headers.add("Tarif/Jam (Rp)")
-                headers.add("Total Jasa Lembur (Rp)")
+                headers.add("Rincian Tarif")
+                headers.add("Total Upah Lembur (Rp)")
             }
+            headers.add("Keterangan Tugas")
+            headers.add("Catatan Penolakan")
             add(headers)
 
+            var approvedMinutesSum = 0
+            var approvedPaySum = 0L
+
             entries.forEach { e ->
+                val member = membersById[e.memberId]
+                val mins = e.durationMinutes.toInt()
+                val status = e.parsedStatus
+                val isApproved = status == OvertimeStatus.APPROVED
+                if (isApproved) approvedMinutesSum += mins
+                val pay = if (showPay && isApproved) {
+                    OvertimeTimeUtils.calculateEntryOvertimePay(mins, workspace, member)
+                } else 0L
+                if (isApproved) approvedPaySum += pay
+
+                val rangeText = "${e.startTime}–${e.endTime}" + if (e.overnight) " (+1 hr)" else ""
                 val row = mutableListOf(
                     e.dateIso,
                     e.memberName,
                     e.memberDivision,
-                    e.startTime,
-                    e.endTime,
-                    if (e.overnight) "Ya (+1 hari)" else "Tidak",
-                    OvertimeTimeUtils.formatDuration(e.durationMinutes.toInt()),
-                    OvertimeTimeUtils.formatDecimalHours(e.durationMinutes.toInt()),
-                    e.parsedStatus.label,
-                    e.reviewedByName.orEmpty(),
-                    e.notes,
-                    e.rejectionReason.orEmpty()
+                    resolveRoleLabel(e, membersById),
+                    rangeText,
+                    OvertimeTimeUtils.formatDuration(mins),
+                    OvertimeTimeUtils.formatDecimalHours(mins),
+                    status.label,
+                    e.reviewedByName?.takeIf { it.isNotBlank() } ?: "-"
                 )
                 if (showPay) {
-                    val rate = ratesByMember[e.memberId] ?: 0L
-                    row.add(if (rate > 0L) OvertimeTimeUtils.formatRupiah(rate) else "-")
-                    val pay = if (rate > 0L && e.parsedStatus == OvertimeStatus.APPROVED) {
-                        OvertimeTimeUtils.calculateOvertimePay(e.durationMinutes.toInt(), rate)
-                    } else 0L
-                    row.add(if (pay > 0L) OvertimeTimeUtils.formatRupiah(pay) else "-")
+                    row.add(
+                        if (isApproved) OvertimeTimeUtils.describeEntryRateBreakdown(mins, workspace, member)
+                        else "-"
+                    )
+                    row.add(if (isApproved) OvertimeTimeUtils.formatRupiah(pay) else "-")
                 }
+                row.add(e.notes)
+                row.add(e.rejectionReason.orEmpty())
                 add(row)
             }
+
+            val sumRow = mutableListOf(
+                "TOTAL / SUM (Disetujui)",
+                "${entries.count { it.parsedStatus == OvertimeStatus.APPROVED }} entri disetujui",
+                "",
+                "",
+                "",
+                OvertimeTimeUtils.formatDuration(approvedMinutesSum),
+                OvertimeTimeUtils.formatDecimalHours(approvedMinutesSum),
+                "",
+                ""
+            )
+            if (showPay) {
+                sumRow.add("-")
+                sumRow.add(OvertimeTimeUtils.formatRupiah(approvedPaySum))
+            }
+            sumRow.add("")
+            sumRow.add("")
+            add(sumRow)
+            detailTotalRowIndex = size
+
+            add(emptyList())
+            add(listOf("KOLOM TANDA TANGAN", "", "", "Mengetahui / Menyetujui,", "", "", "Disiapkan Oleh,"))
+            add(emptyList())
+            add(emptyList())
+            add(listOf("", "", "", "( ____________________ )", "", "", "( ____________________ )"))
+            add(listOf("", "", "", "Pimpinan / HRD", "", "", "Admin Tim ${workspace.name}"))
         }
 
         ZipOutputStream(FileOutputStream(outFile)).use { zos ->
@@ -178,98 +241,119 @@ object ReportExportUtils {
             writeZipText(zos, "xl/workbook.xml", workbookXml())
             writeZipText(zos, "xl/_rels/workbook.xml.rels", workbookRelsXml())
             writeZipText(zos, "xl/styles.xml", stylesXml())
-            writeZipText(zos, "xl/worksheets/sheet1.xml", buildWorksheetXml(summaryRows, headerRowIndex = 4))
-            writeZipText(zos, "xl/worksheets/sheet2.xml", buildWorksheetXml(detailRows, headerRowIndex = 3))
+            writeZipText(
+                zos,
+                "xl/worksheets/sheet1.xml",
+                buildWorksheetXml(summaryRows, headerRowIndex = 4, totalRowIndex = summaryTotalRowIndex)
+            )
+            writeZipText(
+                zos,
+                "xl/worksheets/sheet2.xml",
+                buildWorksheetXml(detailRows, headerRowIndex = 4, totalRowIndex = detailTotalRowIndex)
+            )
         }
 
         return outFile
     }
 
     /**
-     * Generates a clean, print-ready A4 PDF report using Android PdfDocument.
+     * Generates a print-ready A4 PDF report using Android PdfDocument with Royal Indigo letterhead,
+     * member summary table, detailed overtime log, SUM row, optional tiered/flat pay breakdown, and signature boxes.
      */
     fun exportToPdf(
         context: Context,
-        workspaceName: String,
+        workspace: Workspace,
         periodLabel: String,
         summaries: List<MemberOvertimeSummary>,
         entries: List<OvertimeEntry>,
+        membersById: Map<String, WorkspaceMember> = emptyMap(),
         includePayEstimate: Boolean = false
     ): File {
-        val fileName = "rekap_lembur_${sanitizeFileName(workspaceName)}_${System.currentTimeMillis()}.pdf"
+        val fileName = "rekap_lembur_${sanitizeFileName(workspace.name)}_${System.currentTimeMillis()}.pdf"
         val outFile = File(exportsDir(context), fileName)
 
-        val showPay = includePayEstimate && summaries.any { it.effectiveHourlyRate > 0L }
-        val ratesByMember = summaries.associate { it.memberId to it.effectiveHourlyRate }
+        val showPay = includePayEstimate && workspace.rateEnabled
 
         val pageWidth = 595
         val pageHeight = 842
-        val margin = 32f
+        val margin = 28f
         val doc = PdfDocument()
 
-        val headerBgPaint = Paint().apply { color = Color.parseColor("#0F766E") }
+        val headerBgPaint = Paint().apply { color = Color.parseColor("#1E3A8A") }
+        val accentStripePaint = Paint().apply { color = Color.parseColor("#2563EB") }
         val titlePaint = Paint().apply {
             color = Color.WHITE
-            textSize = 17f
+            textSize = 16f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val subtitlePaint = Paint().apply {
-            color = Color.parseColor("#CCFBF1")
-            textSize = 9.5f
+            color = Color.parseColor("#DBEAFE")
+            textSize = 9f
             isAntiAlias = true
         }
         val sectionPaint = Paint().apply {
             color = Color.parseColor("#0F172A")
-            textSize = 11.5f
+            textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val tableHeaderBg = Paint().apply { color = Color.parseColor("#E2E8F0") }
+        val totalRowBg = Paint().apply { color = Color.parseColor("#EFF6FF") }
         val tableHeaderText = Paint().apply {
             color = Color.parseColor("#1E293B")
-            textSize = 8.5f
+            textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val bodyPaint = Paint().apply {
             color = Color.parseColor("#334155")
-            textSize = 8.5f
+            textSize = 7.8f
+            isAntiAlias = true
+        }
+        val bodyBoldPaint = Paint().apply {
+            color = Color.parseColor("#0F172A")
+            textSize = 8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val mutedPaint = Paint().apply {
             color = Color.parseColor("#64748B")
-            textSize = 7.5f
+            textSize = 7f
             isAntiAlias = true
         }
         val accentPaint = Paint().apply {
             color = Color.parseColor("#047857")
-            textSize = 8.5f
+            textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val linePaint = Paint().apply {
             color = Color.parseColor("#CBD5E1")
-            strokeWidth = 0.8f
+            strokeWidth = 0.7f
         }
         val zebraPaint = Paint().apply { color = Color.parseColor("#F8FAFC") }
 
+        val printedAt = OvertimeTimeUtils.currentTimestampReadable()
         var pageNum = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
         var canvas: Canvas = page.canvas
 
         fun drawHeader(c: Canvas, isFirstPage: Boolean) {
-            c.drawRect(0f, 0f, pageWidth.toFloat(), if (isFirstPage) 76f else 46f, headerBgPaint)
-            c.drawText("CATAT LEMBUR — REKAP JAM LEMBUR", margin, if (isFirstPage) 32f else 26f, titlePaint)
+            val h = if (isFirstPage) 82f else 48f
+            c.drawRect(0f, 0f, pageWidth.toFloat(), h, headerBgPaint)
+            c.drawRect(0f, h - 4f, pageWidth.toFloat(), h, accentStripePaint)
+            c.drawText("LAPORAN REKAP LEMBUR — ${workspace.name.uppercase(Locale.ROOT)}", margin, if (isFirstPage) 30f else 24f, titlePaint)
             if (isFirstPage) {
-                c.drawText(
-                    "$workspaceName  •  Periode: $periodLabel  •  Dicetak: ${OvertimeTimeUtils.currentTimestampReadable()}",
-                    margin,
-                    54f,
-                    subtitlePaint
-                )
+                c.drawText("Periode: $periodLabel  •  Dicetak: $printedAt", margin, 48f, subtitlePaint)
+                val sub2 = if (showPay) {
+                    "Skema Tarif: ${OvertimeTimeUtils.describeRateSummary(workspace)}"
+                } else {
+                    "Mode Pencatatan Jam Murni (Tarif upah tidak diaktifkan)"
+                }
+                c.drawText(sub2, margin, 63f, subtitlePaint)
             } else {
-                c.drawText("Halaman $pageNum — $workspaceName ($periodLabel)", margin, 40f, subtitlePaint)
+                c.drawText("Halaman $pageNum — ${workspace.name} ($periodLabel)", margin, 38f, subtitlePaint)
             }
         }
 
@@ -283,9 +367,8 @@ object ReportExportUtils {
         }
 
         drawHeader(canvas, isFirstPage = true)
-        var y = 98f
+        var y = 102f
 
-        // Summary KPI strip
         val totalApprovedMin = summaries.sumOf { it.approvedPeriodMinutes }
         val totalPendingMin = summaries.sumOf { it.pendingPeriodMinutes }
         val totalApprovedPay = summaries.sumOf { it.approvedPeriodPay }
@@ -293,129 +376,213 @@ object ReportExportUtils {
         val pendingCount = entries.count { it.parsedStatus == OvertimeStatus.PENDING }
 
         canvas.drawText("1. Ringkasan Rekap Per Anggota", margin, y, sectionPaint)
-        y += 14f
+        y += 13f
         val kpiText = buildString {
             append("Total Disetujui: ${OvertimeTimeUtils.formatDuration(totalApprovedMin)} ($approvedCount pengajuan)")
             append("  |  Menunggu: ${OvertimeTimeUtils.formatDuration(totalPendingMin)} ($pendingCount)")
             if (showPay) {
-                append("  |  Estimasi Jasa: ${OvertimeTimeUtils.formatRupiah(totalApprovedPay)}")
+                append("  |  Total Upah: ${OvertimeTimeUtils.formatRupiah(totalApprovedPay)}")
             }
         }
         canvas.drawText(kpiText, margin, y, if (showPay) accentPaint else mutedPaint)
-        y += 14f
+        y += 12f
 
         // Summary table header
         canvas.drawRect(margin, y, pageWidth - margin, y + 20f, tableHeaderBg)
         if (showPay) {
-            canvas.drawText("Anggota", margin + 4f, y + 13f, tableHeaderText)
-            canvas.drawText("Minggu", margin + 128f, y + 13f, tableHeaderText)
-            canvas.drawText("Bulan", margin + 186f, y + 13f, tableHeaderText)
-            canvas.drawText("Periode", margin + 244f, y + 13f, tableHeaderText)
-            canvas.drawText("Tarif/Jam", margin + 308f, y + 13f, tableHeaderText)
-            canvas.drawText("Total Jasa (Rp)", margin + 402f, y + 13f, tableHeaderText)
+            canvas.drawText("Nama Anggota", margin + 4f, y + 13f, tableHeaderText)
+            canvas.drawText("Peran", margin + 126f, y + 13f, tableHeaderText)
+            canvas.drawText("Minggu", margin + 194f, y + 13f, tableHeaderText)
+            canvas.drawText("Bulan", margin + 252f, y + 13f, tableHeaderText)
+            canvas.drawText("Periode", margin + 310f, y + 13f, tableHeaderText)
+            canvas.drawText("Total Upah (Rp)", margin + 402f, y + 13f, tableHeaderText)
         } else {
-            canvas.drawText("Nama Anggota", margin + 6f, y + 13f, tableHeaderText)
-            canvas.drawText("Divisi", margin + 150f, y + 13f, tableHeaderText)
-            canvas.drawText("Minggu Ini", margin + 270f, y + 13f, tableHeaderText)
-            canvas.drawText("Bulan Ini", margin + 350f, y + 13f, tableHeaderText)
-            canvas.drawText("Periode Dipilih", margin + 430f, y + 13f, tableHeaderText)
+            canvas.drawText("Nama Anggota", margin + 4f, y + 13f, tableHeaderText)
+            canvas.drawText("Divisi", margin + 148f, y + 13f, tableHeaderText)
+            canvas.drawText("Peran", margin + 244f, y + 13f, tableHeaderText)
+            canvas.drawText("Minggu Ini", margin + 316f, y + 13f, tableHeaderText)
+            canvas.drawText("Bulan Ini", margin + 394f, y + 13f, tableHeaderText)
+            canvas.drawText("Periode Dipilih", margin + 468f, y + 13f, tableHeaderText)
         }
         y += 20f
 
         summaries.forEachIndexed { idx, s ->
-            if (y > pageHeight - 60f) {
+            if (y > pageHeight - 70f) {
                 y = startNextPage()
             }
-            val rowH = if (showPay) 22f else 18f
+            val rowH = 22f
             if (idx % 2 == 1) {
                 canvas.drawRect(margin, y, pageWidth - margin, y + rowH, zebraPaint)
             }
             if (showPay) {
                 canvas.drawText(s.memberName.take(20), margin + 4f, y + 10f, bodyPaint)
                 canvas.drawText(s.division.take(20), margin + 4f, y + 19f, mutedPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedWeekMinutes), margin + 128f, y + 13f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedMonthMinutes), margin + 186f, y + 13f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedPeriodMinutes), margin + 244f, y + 13f, bodyPaint)
-                canvas.drawText(
-                    if (s.effectiveHourlyRate > 0L) OvertimeTimeUtils.formatRupiah(s.effectiveHourlyRate) else "-",
-                    margin + 308f,
-                    y + 13f,
-                    bodyPaint
-                )
-                canvas.drawText(
-                    if (s.effectiveHourlyRate > 0L) OvertimeTimeUtils.formatRupiah(s.approvedPeriodPay) else "-",
-                    margin + 402f,
-                    y + 13f,
-                    accentPaint
-                )
+                canvas.drawText(s.role.label, margin + 126f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedWeekMinutes), margin + 194f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedMonthMinutes), margin + 252f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedPeriodMinutes), margin + 310f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatRupiah(s.approvedPeriodPay), margin + 402f, y + 13f, accentPaint)
             } else {
-                canvas.drawText(s.memberName.take(24), margin + 6f, y + 12f, bodyPaint)
-                canvas.drawText(s.division.take(20), margin + 150f, y + 12f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedWeekMinutes), margin + 270f, y + 12f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedMonthMinutes), margin + 350f, y + 12f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedPeriodMinutes), margin + 430f, y + 12f, bodyPaint)
+                canvas.drawText(s.memberName.take(22), margin + 4f, y + 13f, bodyPaint)
+                canvas.drawText(s.division.take(18), margin + 148f, y + 13f, bodyPaint)
+                canvas.drawText(s.role.label, margin + 244f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedWeekMinutes), margin + 316f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedMonthMinutes), margin + 394f, y + 13f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(s.approvedPeriodMinutes), margin + 468f, y + 13f, bodyPaint)
             }
             y += rowH
             canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
         }
 
-        y += 22f
-        if (y > pageHeight - 100f) {
+        // Summary SUM row
+        if (summaries.isNotEmpty()) {
+            canvas.drawRect(margin, y, pageWidth - margin, y + 20f, totalRowBg)
+            canvas.drawText("TOTAL / SUM TIM", margin + 4f, y + 13f, bodyBoldPaint)
+            if (showPay) {
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(summaries.sumOf { it.approvedWeekMinutes }), margin + 194f, y + 13f, bodyBoldPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(summaries.sumOf { it.approvedMonthMinutes }), margin + 252f, y + 13f, bodyBoldPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(totalApprovedMin), margin + 310f, y + 13f, bodyBoldPaint)
+                canvas.drawText(OvertimeTimeUtils.formatRupiah(totalApprovedPay), margin + 402f, y + 13f, accentPaint)
+            } else {
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(summaries.sumOf { it.approvedWeekMinutes }), margin + 316f, y + 13f, bodyBoldPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(summaries.sumOf { it.approvedMonthMinutes }), margin + 394f, y + 13f, bodyBoldPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(totalApprovedMin), margin + 468f, y + 13f, bodyBoldPaint)
+            }
+            y += 20f
+            canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
+        }
+
+        y += 20f
+        if (y > pageHeight - 110f) {
             y = startNextPage()
         }
 
         canvas.drawText("2. Rincian Catatan Lembur ($periodLabel)", margin, y, sectionPaint)
-        y += 14f
+        y += 12f
 
-        // Detail table header
-        canvas.drawRect(margin, y, pageWidth - margin, y + 20f, tableHeaderBg)
-        canvas.drawText("Tanggal", margin + 4f, y + 13f, tableHeaderText)
-        canvas.drawText("Anggota", margin + 68f, y + 13f, tableHeaderText)
-        canvas.drawText("Jam", margin + 164f, y + 13f, tableHeaderText)
-        canvas.drawText("Durasi", margin + 234f, y + 13f, tableHeaderText)
-        canvas.drawText("Status", margin + 292f, y + 13f, tableHeaderText)
-        canvas.drawText(if (showPay) "Keterangan / Jasa" else "Keterangan / Admin", margin + 358f, y + 13f, tableHeaderText)
-        y += 20f
+        fun drawDetailTableHeader(curY: Float): Float {
+            canvas.drawRect(margin, curY, pageWidth - margin, curY + 20f, tableHeaderBg)
+            if (showPay) {
+                canvas.drawText("Tanggal", margin + 3f, curY + 13f, tableHeaderText)
+                canvas.drawText("Nama Anggota", margin + 56f, curY + 13f, tableHeaderText)
+                canvas.drawText("Peran", margin + 134f, curY + 13f, tableHeaderText)
+                canvas.drawText("Mulai–Selesai", margin + 180f, curY + 13f, tableHeaderText)
+                canvas.drawText("Durasi", margin + 242f, curY + 13f, tableHeaderText)
+                canvas.drawText("Status", margin + 286f, curY + 13f, tableHeaderText)
+                canvas.drawText("Admin Penyetuju", margin + 340f, curY + 13f, tableHeaderText)
+                canvas.drawText("Tarif & Upah (Rp)", margin + 414f, curY + 13f, tableHeaderText)
+            } else {
+                canvas.drawText("Tanggal", margin + 4f, curY + 13f, tableHeaderText)
+                canvas.drawText("Nama Anggota", margin + 62f, curY + 13f, tableHeaderText)
+                canvas.drawText("Peran", margin + 150f, curY + 13f, tableHeaderText)
+                canvas.drawText("Mulai–Selesai", margin + 206f, curY + 13f, tableHeaderText)
+                canvas.drawText("Durasi", margin + 276f, curY + 13f, tableHeaderText)
+                canvas.drawText("Status", margin + 324f, curY + 13f, tableHeaderText)
+                canvas.drawText("Admin Penyetuju", margin + 382f, curY + 13f, tableHeaderText)
+                canvas.drawText("Catatan", margin + 462f, curY + 13f, tableHeaderText)
+            }
+            return curY + 20f
+        }
+
+        y = drawDetailTableHeader(y)
+
+        var detailApprovedMins = 0
+        var detailApprovedPay = 0L
 
         entries.forEachIndexed { idx, e ->
-            if (y > pageHeight - 54f) {
+            if (y > pageHeight - 60f) {
                 y = startNextPage()
+                y = drawDetailTableHeader(y)
             }
+            val rowH = 26f
             if (idx % 2 == 1) {
-                canvas.drawRect(margin, y, pageWidth - margin, y + 25f, zebraPaint)
+                canvas.drawRect(margin, y, pageWidth - margin, y + rowH, zebraPaint)
             }
-            val timeRange = "${e.startTime}-${e.endTime}" + if (e.overnight) "*" else ""
+
+            val mins = e.durationMinutes.toInt()
+            val member = membersById[e.memberId]
+            val roleLabel = resolveRoleLabel(e, membersById).take(11)
+            val timeRange = "${e.startTime}–${e.endTime}" + if (e.overnight) "*" else ""
             val statusShort = when (e.parsedStatus) {
                 OvertimeStatus.APPROVED -> "Disetujui"
                 OvertimeStatus.PENDING -> "Menunggu"
                 OvertimeStatus.REJECTED -> "Ditolak"
             }
-            val noteText = e.notes.replace("\n", " ").take(28)
-            val rate = ratesByMember[e.memberId] ?: 0L
-            val payLabel = if (showPay && rate > 0L && e.parsedStatus == OvertimeStatus.APPROVED) {
-                OvertimeTimeUtils.formatRupiah(OvertimeTimeUtils.calculateOvertimePay(e.durationMinutes.toInt(), rate))
-            } else ""
-            val subLine = buildString {
-                if (payLabel.isNotBlank()) append(payLabel)
-                val rev = e.reviewedByName?.take(16)
-                if (!rev.isNullOrBlank()) {
-                    if (isNotEmpty()) append(" • ")
-                    append("Oleh: $rev")
-                }
-            }
+            val reviewer = e.reviewedByName?.takeIf { it.isNotBlank() }?.take(14) ?: "-"
+            val isApproved = e.parsedStatus == OvertimeStatus.APPROVED
+            if (isApproved) detailApprovedMins += mins
 
-            canvas.drawText(e.dateIso, margin + 4f, y + 11f, bodyPaint)
-            canvas.drawText(e.memberName.take(16), margin + 68f, y + 11f, bodyPaint)
-            canvas.drawText(timeRange, margin + 164f, y + 11f, bodyPaint)
-            canvas.drawText(OvertimeTimeUtils.formatDurationCompact(e.durationMinutes.toInt()), margin + 234f, y + 11f, bodyPaint)
-            canvas.drawText(statusShort, margin + 292f, y + 11f, bodyPaint)
-            canvas.drawText(noteText, margin + 358f, y + 11f, bodyPaint)
-            if (subLine.isNotBlank()) {
-                canvas.drawText(subLine, margin + 358f, y + 21f, if (payLabel.isNotBlank()) accentPaint else mutedPaint)
+            if (showPay) {
+                val pay = if (isApproved) OvertimeTimeUtils.calculateEntryOvertimePay(mins, workspace, member) else 0L
+                if (isApproved) detailApprovedPay += pay
+                val breakdown = if (isApproved) {
+                    OvertimeTimeUtils.describeEntryRateBreakdown(mins, workspace, member).take(28)
+                } else {
+                    e.notes.replace("\n", " ").take(26)
+                }
+
+                canvas.drawText(e.dateIso, margin + 3f, y + 11f, bodyPaint)
+                canvas.drawText(e.memberName.take(15), margin + 56f, y + 11f, bodyPaint)
+                canvas.drawText(roleLabel, margin + 134f, y + 11f, bodyPaint)
+                canvas.drawText(timeRange, margin + 180f, y + 11f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(mins), margin + 242f, y + 11f, bodyPaint)
+                canvas.drawText(statusShort, margin + 286f, y + 11f, bodyPaint)
+                canvas.drawText(reviewer, margin + 340f, y + 11f, bodyPaint)
+                canvas.drawText(
+                    if (isApproved && pay > 0L) OvertimeTimeUtils.formatRupiah(pay) else "-",
+                    margin + 414f,
+                    y + 11f,
+                    if (isApproved && pay > 0L) accentPaint else mutedPaint
+                )
+                canvas.drawText(breakdown, margin + 414f, y + 21f, mutedPaint)
+                canvas.drawText(e.notes.replace("\n", " ").take(45), margin + 56f, y + 21f, mutedPaint)
+            } else {
+                canvas.drawText(e.dateIso, margin + 4f, y + 12f, bodyPaint)
+                canvas.drawText(e.memberName.take(16), margin + 62f, y + 12f, bodyPaint)
+                canvas.drawText(roleLabel, margin + 150f, y + 12f, bodyPaint)
+                canvas.drawText(timeRange, margin + 206f, y + 12f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(mins), margin + 276f, y + 12f, bodyPaint)
+                canvas.drawText(statusShort, margin + 324f, y + 12f, bodyPaint)
+                canvas.drawText(reviewer, margin + 382f, y + 12f, bodyPaint)
+                canvas.drawText(e.notes.replace("\n", " ").take(18), margin + 462f, y + 12f, bodyPaint)
             }
-            y += 25f
+            y += rowH
             canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
         }
+
+        // Detail SUM row
+        if (y > pageHeight - 40f) {
+            y = startNextPage()
+        }
+        canvas.drawRect(margin, y, pageWidth - margin, y + 22f, totalRowBg)
+        canvas.drawText("TOTAL / SUM (DISETUJUI)", margin + 4f, y + 14f, bodyBoldPaint)
+        if (showPay) {
+            canvas.drawText(OvertimeTimeUtils.formatDuration(detailApprovedMins), margin + 242f, y + 14f, bodyBoldPaint)
+            canvas.drawText(OvertimeTimeUtils.formatRupiah(detailApprovedPay), margin + 414f, y + 14f, accentPaint)
+        } else {
+            canvas.drawText(OvertimeTimeUtils.formatDuration(detailApprovedMins), margin + 276f, y + 14f, bodyBoldPaint)
+            canvas.drawText("${OvertimeTimeUtils.formatDecimalHours(detailApprovedMins)} jam", margin + 382f, y + 14f, bodyBoldPaint)
+        }
+        y += 26f
+
+        // Bottom Signature Section (Kolom Tanda Tangan)
+        if (y > pageHeight - 125f) {
+            y = startNextPage()
+        } else {
+            y += 18f
+        }
+        val rightColX = pageWidth - margin - 180f
+        canvas.drawText("Mengetahui / Menyetujui,", margin + 12f, y, bodyBoldPaint)
+        canvas.drawText("Disiapkan Oleh,", rightColX, y, bodyBoldPaint)
+        y += 12f
+        canvas.drawText("Pimpinan / HRD", margin + 12f, y, mutedPaint)
+        canvas.drawText("Admin Tim ${workspace.name.take(24)}", rightColX, y, mutedPaint)
+        y += 44f
+        canvas.drawLine(margin + 12f, y, margin + 168f, y, linePaint)
+        canvas.drawLine(rightColX, y, rightColX + 156f, y, linePaint)
+        y += 12f
+        canvas.drawText("Nama & Tanda Tangan", margin + 12f, y, mutedPaint)
+        canvas.drawText("Tanggal: $printedAt", rightColX, y, mutedPaint)
 
         doc.finishPage(page)
         FileOutputStream(outFile).use { fos ->
@@ -455,32 +622,31 @@ object ReportExportUtils {
             appendLine("Link Portal Web (iOS / Desktop): $webPortalUrl")
             appendLine()
             appendLine("Cara bergabung:")
-            appendLine("1. Buka aplikasi *Catat Lembur* di Android atau akses Link Portal Web di browser iPhone/Desktop.")
-            appendLine("2. Pilih *Gabung ke Tim* lalu masukkan kode *$joinCode*.")
-            appendLine("3. Lengkapi Nama Lengkap, Divisi/Jabatan, dan PIN 4–6 digit.")
+            appendLine("1. Buka aplikasi *Catat Lembur* di Android atau akses Link Portal Web di Safari iPhone/Desktop.")
+            appendLine("2. Login dengan *Akun Google*, lalu pilih daftar sebagai *Anggota* atau *Admin* (maks 10 Admin).")
+            appendLine("3. Masukkan kode *$joinCode*, Nama Lengkap, Divisi, dan PIN 4–6 digit.")
         }.trim()
     }
 
     fun buildWhatsAppSummaryMessage(
-        workspaceName: String,
+        workspace: Workspace,
         scopeLabel: String,
         periodLabel: String,
         entries: List<OvertimeEntry>,
+        membersById: Map<String, WorkspaceMember> = emptyMap(),
         approvedMinutes: Int,
         pendingMinutes: Int,
         includePayEstimate: Boolean = false,
-        memberRatesById: Map<String, Long> = emptyMap(),
-        singleMemberHourlyRate: Long? = null,
         totalApprovedPay: Long = 0L
     ): String {
-        val showPay = includePayEstimate && (totalApprovedPay > 0L || (singleMemberHourlyRate ?: 0L) > 0L || memberRatesById.values.any { it > 0L })
+        val showPay = includePayEstimate && workspace.rateEnabled
         return buildString {
             appendLine("*RINGKASAN JAM LEMBUR*")
-            appendLine("Tim: *$workspaceName*")
+            appendLine("Tim: *${workspace.name}*")
             appendLine("Anggota: *$scopeLabel*")
             appendLine("Periode: *$periodLabel*")
-            if (showPay && singleMemberHourlyRate != null && singleMemberHourlyRate > 0L) {
-                appendLine("Tarif Lembur/Jam: *${OvertimeTimeUtils.formatRupiah(singleMemberHourlyRate)}*")
+            if (showPay) {
+                appendLine("Skema Tarif: *${OvertimeTimeUtils.describeRateSummary(workspace)}*")
             }
             appendLine("--------------------------------")
             if (entries.isEmpty()) {
@@ -493,15 +659,17 @@ object ReportExportUtils {
                         OvertimeStatus.REJECTED -> "[Ditolak]"
                     }
                     val overnightMark = if (e.overnight) " (+1 hari)" else ""
-                    val entryRate = memberRatesById[e.memberId] ?: singleMemberHourlyRate ?: 0L
-                    val paySuffix = if (showPay && entryRate > 0L && e.parsedStatus == OvertimeStatus.APPROVED) {
-                        val pay = OvertimeTimeUtils.calculateOvertimePay(e.durationMinutes.toInt(), entryRate)
-                        " • ${OvertimeTimeUtils.formatRupiah(pay)}"
+                    val mins = e.durationMinutes.toInt()
+                    val member = membersById[e.memberId]
+                    val paySuffix = if (showPay && e.parsedStatus == OvertimeStatus.APPROVED) {
+                        val pay = OvertimeTimeUtils.calculateEntryOvertimePay(mins, workspace, member)
+                        if (pay > 0L) " • ${OvertimeTimeUtils.formatRupiah(pay)}" else ""
                     } else ""
                     appendLine(
-                        "• ${OvertimeTimeUtils.formatDateIndonesian(e.dateIso)} | ${e.startTime}–${e.endTime}$overnightMark (${OvertimeTimeUtils.formatDurationCompact(e.durationMinutes.toInt())}$paySuffix) $statusTag"
+                        "• ${OvertimeTimeUtils.formatDateIndonesian(e.dateIso)} | ${e.startTime}–${e.endTime}$overnightMark (${OvertimeTimeUtils.formatDurationCompact(mins)}$paySuffix) $statusTag"
                     )
-                    appendLine("  ${e.memberName} — ${e.notes}")
+                    val roleTag = resolveRoleLabel(e, membersById)
+                    appendLine("  ${e.memberName} ($roleTag) — ${e.notes}")
                 }
                 if (entries.size > 25) {
                     appendLine("... dan ${entries.size - 25} catatan lainnya.")
@@ -510,7 +678,7 @@ object ReportExportUtils {
             appendLine("--------------------------------")
             appendLine("*Total Disetujui: ${OvertimeTimeUtils.formatDuration(approvedMinutes)}*")
             if (showPay && totalApprovedPay > 0L) {
-                appendLine("*Total Jasa Lembur: ${OvertimeTimeUtils.formatRupiah(totalApprovedPay)}*")
+                appendLine("*Total Upah Lembur: ${OvertimeTimeUtils.formatRupiah(totalApprovedPay)}*")
             }
             if (pendingMinutes > 0) {
                 appendLine("Menunggu Persetujuan: ${OvertimeTimeUtils.formatDuration(pendingMinutes)}")
@@ -564,7 +732,11 @@ object ReportExportUtils {
         return sb.reverse().toString()
     }
 
-    private fun buildWorksheetXml(rows: List<List<String>>, headerRowIndex: Int): String {
+    private fun buildWorksheetXml(
+        rows: List<List<String>>,
+        headerRowIndex: Int,
+        totalRowIndex: Int
+    ): String {
         val sb = StringBuilder()
         sb.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
         sb.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
@@ -573,9 +745,10 @@ object ReportExportUtils {
             sb.append("""<row r="$excelRow">""")
             cols.forEachIndexed { cIdx, cellVal ->
                 val ref = "${columnName(cIdx)}$excelRow"
-                val styleAttr = when {
-                    excelRow == 1 -> """ s="1""""
-                    excelRow == headerRowIndex -> """ s="2""""
+                val styleAttr = when (excelRow) {
+                    1 -> """ s="1""""
+                    headerRowIndex -> """ s="2""""
+                    totalRowIndex -> """ s="3""""
                     else -> ""
                 }
                 sb.append("""<c r="$ref" t="inlineStr"$styleAttr><is><t>${xmlEscape(cellVal)}</t></is></c>""")
@@ -618,22 +791,25 @@ object ReportExportUtils {
 
     private fun stylesXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="3">
+  <fonts count="4">
     <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="13"/><color rgb="FF0F766E"/><name val="Calibri"/></font>
+    <font><b/><sz val="13"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font>
     <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="4">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/></patternFill></fill>
   </fills>
   <borders count="1"><border/></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="3">
+  <cellXfs count="4">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
     <xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
   </cellXfs>
 </styleSheet>"""
 }

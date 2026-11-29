@@ -1,5 +1,8 @@
 package com.example.util
 
+import com.example.model.OvertimeRateMode
+import com.example.model.Workspace
+import com.example.model.WorkspaceMember
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -8,7 +11,6 @@ import java.util.Date
 import java.util.Locale
 
 object OvertimeTimeUtils {
-    private val isoDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val indoLocale = Locale.forLanguageTag("id-ID")
     private val dayNamesId = arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
     private val monthNamesShortId = arrayOf(
@@ -21,8 +23,7 @@ object OvertimeTimeUtils {
     )
 
     private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    private const val WEB_PORTAL_BASE =
-        "https://ais-pre-gcfvkqlpaabccsloz3xbro-79309788941.asia-northeast1.run.app"
+    private const val WEB_PORTAL_BASE = "https://gen-lang-client-0831362450.web.app"
 
     data class DurationResult(
         val durationMinutes: Int,
@@ -39,7 +40,6 @@ object OvertimeTimeUtils {
         return if (endMin > startMin) {
             DurationResult(durationMinutes = endMin - startMin, overnight = false)
         } else {
-            // Crosses midnight (including exact 24h if equal)
             val diff = (24 * 60 - startMin) + endMin
             DurationResult(durationMinutes = diff.coerceIn(1, 1440), overnight = true)
         }
@@ -88,11 +88,83 @@ object OvertimeTimeUtils {
     }
 
     /**
-     * Proportionally calculates overtime pay for hours and minutes (e.g. 30 min = 0.5 * hourlyRate).
+     * Proportionally calculates overtime pay for flat hourly rate.
      */
     fun calculateOvertimePay(durationMinutes: Int, hourlyRate: Long): Long {
         if (durationMinutes <= 0 || hourlyRate <= 0L) return 0L
         return Math.round((durationMinutes / 60.0) * hourlyRate)
+    }
+
+    /**
+     * Calculates overtime pay for a single overtime entry according to Workspace rate switch & mode:
+     * - If rateEnabled == false -> returns 0L
+     * - FLAT -> member override rate (or workspace defaultHourlyRate)
+     * - TIERED -> Hour 1 (<=60m) uses tier1HourlyRate, Hour 2 (61..120m) uses tier2HourlyRate,
+     *             Hour 3+ (>120m) uses tier3PlusHourlyRate.
+     */
+    fun calculateEntryOvertimePay(
+        durationMinutes: Int,
+        workspace: Workspace?,
+        member: WorkspaceMember?
+    ): Long {
+        if (durationMinutes <= 0 || workspace == null || !workspace.rateEnabled) return 0L
+        return when (workspace.parsedRateMode) {
+            OvertimeRateMode.FLAT -> {
+                val effectiveRate = member?.effectiveHourlyRate(workspace.defaultHourlyRate)
+                    ?: workspace.defaultHourlyRate
+                calculateOvertimePay(durationMinutes, effectiveRate)
+            }
+            OvertimeRateMode.TIERED -> {
+                val min1 = minOf(durationMinutes, 60)
+                val min2 = minOf((durationMinutes - 60).coerceAtLeast(0), 60)
+                val min3Plus = (durationMinutes - 120).coerceAtLeast(0)
+                val pay1 = (min1 / 60.0) * workspace.tier1HourlyRate.coerceAtLeast(0L)
+                val pay2 = (min2 / 60.0) * workspace.tier2HourlyRate.coerceAtLeast(0L)
+                val pay3 = (min3Plus / 60.0) * workspace.tier3PlusHourlyRate.coerceAtLeast(0L)
+                Math.round(pay1 + pay2 + pay3)
+            }
+        }
+    }
+
+    fun describeRateSummary(workspace: Workspace?, member: WorkspaceMember? = null): String {
+        if (workspace == null || !workspace.rateEnabled) return "Tarif nonaktif"
+        return when (workspace.parsedRateMode) {
+            OvertimeRateMode.FLAT -> {
+                val rate = member?.effectiveHourlyRate(workspace.defaultHourlyRate)
+                    ?: workspace.defaultHourlyRate
+                if (rate > 0L) "Rata: ${formatRupiah(rate)}/jam" else "Rata: Rp 0/jam"
+            }
+            OvertimeRateMode.TIERED -> {
+                "Bertingkat (J1 ${formatRupiahCompact(workspace.tier1HourlyRate)}, " +
+                    "J2 ${formatRupiahCompact(workspace.tier2HourlyRate)}, " +
+                    "J3+ ${formatRupiahCompact(workspace.tier3PlusHourlyRate)})"
+            }
+        }
+    }
+
+    fun describeEntryRateBreakdown(
+        durationMinutes: Int,
+        workspace: Workspace?,
+        member: WorkspaceMember?
+    ): String {
+        if (workspace == null || !workspace.rateEnabled || durationMinutes <= 0) return "-"
+        return when (workspace.parsedRateMode) {
+            OvertimeRateMode.FLAT -> {
+                val rate = member?.effectiveHourlyRate(workspace.defaultHourlyRate)
+                    ?: workspace.defaultHourlyRate
+                if (rate > 0L) "Rata ${formatRupiah(rate)}/jam" else "-"
+            }
+            OvertimeRateMode.TIERED -> {
+                val parts = mutableListOf<String>()
+                val min1 = minOf(durationMinutes, 60)
+                val min2 = minOf((durationMinutes - 60).coerceAtLeast(0), 60)
+                val min3Plus = (durationMinutes - 120).coerceAtLeast(0)
+                if (min1 > 0) parts.add("J1(${formatDurationCompact(min1)}) @${formatRupiahCompact(workspace.tier1HourlyRate)}")
+                if (min2 > 0) parts.add("J2(${formatDurationCompact(min2)}) @${formatRupiahCompact(workspace.tier2HourlyRate)}")
+                if (min3Plus > 0) parts.add("J3+(${formatDurationCompact(min3Plus)}) @${formatRupiahCompact(workspace.tier3PlusHourlyRate)}")
+                parts.joinToString(" + ")
+            }
+        }
     }
 
     /**
@@ -111,6 +183,15 @@ object OvertimeTimeUtils {
             }
         }
         return "Rp $sb"
+    }
+
+    fun formatRupiahCompact(amount: Long): String {
+        val safe = amount.coerceAtLeast(0L)
+        return when {
+            safe >= 1_000_000L && safe % 1_000_000L == 0L -> "Rp ${safe / 1_000_000L}jt"
+            safe >= 1_000L && safe % 1_000L == 0L -> "Rp ${safe / 1_000L}rb"
+            else -> formatRupiah(safe)
+        }
     }
 
     fun todayIso(): String = formatCalendarIso(Calendar.getInstance())
@@ -167,8 +248,43 @@ object OvertimeTimeUtils {
         return parseIsoToCalendar(dateIso)?.timeInMillis ?: System.currentTimeMillis()
     }
 
-    fun isDateInCurrentWeek(dateIso: String, now: Calendar = Calendar.getInstance()): Boolean {
+    fun isDateToday(dateIso: String, now: Calendar = Calendar.getInstance()): Boolean {
+        return dateIso.trim() == formatCalendarIso(now)
+    }
+
+    fun isDateEqual(dateIso: String, targetIso: String): Boolean {
+        return dateIso.trim() == targetIso.trim()
+    }
+
+    /**
+     * Week filtering supporting:
+     * - weekOffset = -1 -> 7 Hari Terakhir (today - 6 days .. today)
+     * - weekOffset = 0  -> Minggu Ini (Senin..Minggu)
+     * - weekOffset = 1+ -> N minggu sebelumnya (Senin..Minggu)
+     */
+    fun isDateInWeekSelection(
+        dateIso: String,
+        weekOffset: Int,
+        now: Calendar = Calendar.getInstance()
+    ): Boolean {
         val target = parseIsoToCalendar(dateIso) ?: return false
+        if (weekOffset < 0) {
+            val start = (now.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, -6)
+            }
+            val end = (now.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }
+            return !target.before(start) && !target.after(end)
+        }
+
         val weekStart = (now.clone() as Calendar).apply {
             firstDayOfWeek = Calendar.MONDAY
             set(Calendar.HOUR_OF_DAY, 0)
@@ -177,12 +293,38 @@ object OvertimeTimeUtils {
             set(Calendar.MILLISECOND, 0)
             val dow = get(Calendar.DAY_OF_WEEK)
             val diffToMonday = if (dow == Calendar.SUNDAY) -6 else (Calendar.MONDAY - dow)
-            add(Calendar.DAY_OF_MONTH, diffToMonday)
+            add(Calendar.DAY_OF_MONTH, diffToMonday - (weekOffset * 7))
         }
         val weekEnd = (weekStart.clone() as Calendar).apply {
             add(Calendar.DAY_OF_MONTH, 7)
         }
         return !target.before(weekStart) && target.before(weekEnd)
+    }
+
+    fun formatWeekSelectionLabel(weekOffset: Int, now: Calendar = Calendar.getInstance()): String {
+        if (weekOffset < 0) {
+            return "7 Hari Terakhir"
+        }
+        val weekStart = (now.clone() as Calendar).apply {
+            firstDayOfWeek = Calendar.MONDAY
+            val dow = get(Calendar.DAY_OF_WEEK)
+            val diffToMonday = if (dow == Calendar.SUNDAY) -6 else (Calendar.MONDAY - dow)
+            add(Calendar.DAY_OF_MONTH, diffToMonday - (weekOffset * 7))
+        }
+        val weekEnd = (weekStart.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, 6)
+        }
+        val startStr = "${weekStart.get(Calendar.DAY_OF_MONTH)} ${monthNamesShortId[weekStart.get(Calendar.MONTH)]}"
+        val endStr = "${weekEnd.get(Calendar.DAY_OF_MONTH)} ${monthNamesShortId[weekEnd.get(Calendar.MONTH)]}"
+        return when (weekOffset) {
+            0 -> "Minggu Ini ($startStr–$endStr)"
+            1 -> "Minggu Lalu ($startStr–$endStr)"
+            else -> "$weekOffset Minggu Lalu ($startStr–$endStr)"
+        }
+    }
+
+    fun isDateInCurrentWeek(dateIso: String, now: Calendar = Calendar.getInstance()): Boolean {
+        return isDateInWeekSelection(dateIso, weekOffset = 0, now = now)
     }
 
     fun isDateInCurrentMonth(dateIso: String, now: Calendar = Calendar.getInstance()): Boolean {

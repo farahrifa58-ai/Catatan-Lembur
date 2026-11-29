@@ -8,7 +8,9 @@ import com.example.data.PreferencesRepository
 import com.example.model.AppThemeMode
 import com.example.model.MemberOvertimeSummary
 import com.example.model.MemberRole
+import com.example.model.MembershipStatus
 import com.example.model.OvertimeEntry
+import com.example.model.OvertimeRateMode
 import com.example.model.OvertimeStatus
 import com.example.model.PersonalOvertimeStats
 import com.example.model.RecapPeriod
@@ -39,7 +41,9 @@ enum class WorkspaceTab(val label: String) {
 }
 
 data class RecapFilterState(
-    val period: RecapPeriod = RecapPeriod.THIS_MONTH,
+    val period: RecapPeriod = RecapPeriod.CUSTOM_MONTH,
+    val selectedDateIso: String = OvertimeTimeUtils.todayIso(),
+    val selectedWeekOffset: Int = -1, // -1 = 7 Hari Terakhir, 0 = Minggu Ini, 1+ = minggu sebelumnya
     val selectedYearMonth: String = OvertimeTimeUtils.currentYearMonth(),
     val selectedMemberId: String? = null // null = Semua Anggota
 )
@@ -179,6 +183,30 @@ class CatatLemburViewModel(
         initialValue = null
     )
 
+    val approvedMembers: StateFlow<List<WorkspaceMember>> = membersState
+        .map { state ->
+            (state as? UiState.Success)?.data
+                ?.filter { it.parsedMembershipStatus == MembershipStatus.APPROVED }
+                .orEmpty()
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList()
+        )
+
+    val pendingMemberRequests: StateFlow<List<WorkspaceMember>> = membersState
+        .map { state ->
+            (state as? UiState.Success)?.data
+                ?.filter { it.parsedMembershipStatus == MembershipStatus.PENDING }
+                .orEmpty()
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList()
+        )
+
     val personalStats: StateFlow<PersonalOvertimeStats> = combine(
         entriesState,
         activeMember,
@@ -187,8 +215,13 @@ class CatatLemburViewModel(
         val allEntries = (eState as? UiState.Success)?.data ?: return@combine PersonalOvertimeStats()
         val targetMemberId = member?.id ?: currentUserId
         val mine = allEntries.filter { it.memberId == targetMemberId }
-        val effectiveRate = member?.effectiveHourlyRate(workspace?.defaultHourlyRate ?: 0L)
-            ?: (workspace?.defaultHourlyRate ?: 0L)
+        val effectiveRate = if (workspace?.rateEnabled == true) {
+            when (workspace.parsedRateMode) {
+                OvertimeRateMode.FLAT -> member?.effectiveHourlyRate(workspace.defaultHourlyRate)
+                    ?: workspace.defaultHourlyRate
+                OvertimeRateMode.TIERED -> workspace.tier1HourlyRate
+            }
+        } else 0L
 
         var appWeek = 0
         var pendWeek = 0
@@ -196,20 +229,36 @@ class CatatLemburViewModel(
         var pendMonth = 0
         var appYear = 0
         var pendYear = 0
+        var appWeekPay = 0L
+        var appMonthPay = 0L
+        var appYearPay = 0L
 
         mine.forEach { entry ->
             val mins = entry.durationMinutes.toInt()
             val status = entry.parsedStatus
+            val entryPay = if (status == OvertimeStatus.APPROVED) {
+                OvertimeTimeUtils.calculateEntryOvertimePay(mins, workspace, member)
+            } else 0L
+
             if (OvertimeTimeUtils.isDateInCurrentWeek(entry.dateIso)) {
-                if (status == OvertimeStatus.APPROVED) appWeek += mins
+                if (status == OvertimeStatus.APPROVED) {
+                    appWeek += mins
+                    appWeekPay += entryPay
+                }
                 if (status == OvertimeStatus.PENDING) pendWeek += mins
             }
             if (OvertimeTimeUtils.isDateInCurrentMonth(entry.dateIso)) {
-                if (status == OvertimeStatus.APPROVED) appMonth += mins
+                if (status == OvertimeStatus.APPROVED) {
+                    appMonth += mins
+                    appMonthPay += entryPay
+                }
                 if (status == OvertimeStatus.PENDING) pendMonth += mins
             }
             if (OvertimeTimeUtils.isDateInCurrentYear(entry.dateIso)) {
-                if (status == OvertimeStatus.APPROVED) appYear += mins
+                if (status == OvertimeStatus.APPROVED) {
+                    appYear += mins
+                    appYearPay += entryPay
+                }
                 if (status == OvertimeStatus.PENDING) pendYear += mins
             }
         }
@@ -222,9 +271,9 @@ class CatatLemburViewModel(
             approvedYearMinutes = appYear,
             pendingYearMinutes = pendYear,
             effectiveHourlyRate = effectiveRate,
-            approvedWeekPay = OvertimeTimeUtils.calculateOvertimePay(appWeek, effectiveRate),
-            approvedMonthPay = OvertimeTimeUtils.calculateOvertimePay(appMonth, effectiveRate),
-            approvedYearPay = OvertimeTimeUtils.calculateOvertimePay(appYear, effectiveRate)
+            approvedWeekPay = appWeekPay,
+            approvedMonthPay = appMonthPay,
+            approvedYearPay = appYearPay
         )
     }.stateIn(
         scope = viewModelScope,
@@ -243,12 +292,7 @@ class CatatLemburViewModel(
 
         entries.filter { entry ->
             val matchesMember = effectiveMemberId == null || entry.memberId == effectiveMemberId
-            val matchesPeriod = when (filter.period) {
-                RecapPeriod.THIS_WEEK -> OvertimeTimeUtils.isDateInCurrentWeek(entry.dateIso)
-                RecapPeriod.THIS_MONTH -> OvertimeTimeUtils.isDateInCurrentMonth(entry.dateIso)
-                RecapPeriod.CUSTOM_MONTH -> OvertimeTimeUtils.isDateInYearMonth(entry.dateIso, filter.selectedYearMonth)
-                RecapPeriod.ALL_TIME -> true
-            }
+            val matchesPeriod = matchesRecapFilter(entry.dateIso, filter)
             matchesMember && matchesPeriod
         }
     }.stateIn(
@@ -258,16 +302,16 @@ class CatatLemburViewModel(
     )
 
     val memberSummaries: StateFlow<List<MemberOvertimeSummary>> = combine(
-        membersState,
+        approvedMembers,
         entriesState,
         recapFilter,
         activeMember,
         activeWorkspace
-    ) { mState, eState, filter, currentMember, workspace ->
-        val members = (mState as? UiState.Success)?.data ?: return@combine emptyList()
+    ) { members, eState, filter, currentMember, workspace ->
         val allEntries = (eState as? UiState.Success)?.data ?: emptyList()
         val isAdmin = currentMember?.parsedRole?.isAdminRole == true
         val effectiveMemberId = if (isAdmin) filter.selectedMemberId else (currentMember?.id ?: currentUserId)
+        val rateActive = workspace?.rateEnabled == true
         val workspaceDefaultRate = workspace?.defaultHourlyRate ?: 0L
 
         val scopedMembers = if (effectiveMemberId != null) {
@@ -278,43 +322,45 @@ class CatatLemburViewModel(
 
         scopedMembers.map { m ->
             val mEntries = allEntries.filter { it.memberId == m.id }
-            val weekApproved = mEntries
-                .filter { it.parsedStatus == OvertimeStatus.APPROVED && OvertimeTimeUtils.isDateInCurrentWeek(it.dateIso) }
-                .sumOf { it.durationMinutes.toInt() }
-            val monthApproved = mEntries
-                .filter { it.parsedStatus == OvertimeStatus.APPROVED && OvertimeTimeUtils.isDateInCurrentMonth(it.dateIso) }
-                .sumOf { it.durationMinutes.toInt() }
+            val weekApprovedEntries = mEntries.filter {
+                it.parsedStatus == OvertimeStatus.APPROVED && OvertimeTimeUtils.isDateInCurrentWeek(it.dateIso)
+            }
+            val monthApprovedEntries = mEntries.filter {
+                it.parsedStatus == OvertimeStatus.APPROVED && OvertimeTimeUtils.isDateInCurrentMonth(it.dateIso)
+            }
+            val periodEntries = mEntries.filter { matchesRecapFilter(it.dateIso, filter) }
+            val periodApprovedEntries = periodEntries.filter { it.parsedStatus == OvertimeStatus.APPROVED }
 
-            val periodEntries = mEntries.filter { entry ->
-                when (filter.period) {
-                    RecapPeriod.THIS_WEEK -> OvertimeTimeUtils.isDateInCurrentWeek(entry.dateIso)
-                    RecapPeriod.THIS_MONTH -> OvertimeTimeUtils.isDateInCurrentMonth(entry.dateIso)
-                    RecapPeriod.CUSTOM_MONTH -> OvertimeTimeUtils.isDateInYearMonth(entry.dateIso, filter.selectedYearMonth)
-                    RecapPeriod.ALL_TIME -> true
+            val effectiveRate = if (!rateActive) 0L else {
+                when (workspace?.parsedRateMode) {
+                    OvertimeRateMode.TIERED -> workspace.tier1HourlyRate
+                    else -> m.effectiveHourlyRate(workspaceDefaultRate)
                 }
             }
-            val periodApproved = periodEntries
-                .filter { it.parsedStatus == OvertimeStatus.APPROVED }
-                .sumOf { it.durationMinutes.toInt() }
-            val effectiveRate = m.effectiveHourlyRate(workspaceDefaultRate)
 
             MemberOvertimeSummary(
                 memberId = m.id,
                 memberName = m.fullName,
                 division = m.division,
                 role = m.parsedRole,
-                approvedWeekMinutes = weekApproved,
-                approvedMonthMinutes = monthApproved,
-                approvedPeriodMinutes = periodApproved,
+                approvedWeekMinutes = weekApprovedEntries.sumOf { it.durationMinutes.toInt() },
+                approvedMonthMinutes = monthApprovedEntries.sumOf { it.durationMinutes.toInt() },
+                approvedPeriodMinutes = periodApprovedEntries.sumOf { it.durationMinutes.toInt() },
                 pendingPeriodMinutes = periodEntries.filter { it.parsedStatus == OvertimeStatus.PENDING }
                     .sumOf { it.durationMinutes.toInt() },
-                approvedCount = periodEntries.count { it.parsedStatus == OvertimeStatus.APPROVED },
+                approvedCount = periodApprovedEntries.size,
                 pendingCount = periodEntries.count { it.parsedStatus == OvertimeStatus.PENDING },
                 rejectedCount = periodEntries.count { it.parsedStatus == OvertimeStatus.REJECTED },
                 effectiveHourlyRate = effectiveRate,
-                approvedWeekPay = OvertimeTimeUtils.calculateOvertimePay(weekApproved, effectiveRate),
-                approvedMonthPay = OvertimeTimeUtils.calculateOvertimePay(monthApproved, effectiveRate),
-                approvedPeriodPay = OvertimeTimeUtils.calculateOvertimePay(periodApproved, effectiveRate)
+                approvedWeekPay = weekApprovedEntries.sumOf {
+                    OvertimeTimeUtils.calculateEntryOvertimePay(it.durationMinutes.toInt(), workspace, m)
+                },
+                approvedMonthPay = monthApprovedEntries.sumOf {
+                    OvertimeTimeUtils.calculateEntryOvertimePay(it.durationMinutes.toInt(), workspace, m)
+                },
+                approvedPeriodPay = periodApprovedEntries.sumOf {
+                    OvertimeTimeUtils.calculateEntryOvertimePay(it.durationMinutes.toInt(), workspace, m)
+                }
             )
         }.sortedByDescending { it.approvedPeriodMinutes }
     }.stateIn(
@@ -341,6 +387,16 @@ class CatatLemburViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private fun matchesRecapFilter(dateIso: String, filter: RecapFilterState): Boolean {
+        return when (filter.period) {
+            RecapPeriod.TODAY -> OvertimeTimeUtils.isDateToday(dateIso)
+            RecapPeriod.SPECIFIC_DATE -> OvertimeTimeUtils.isDateEqual(dateIso, filter.selectedDateIso)
+            RecapPeriod.THIS_WEEK -> OvertimeTimeUtils.isDateInWeekSelection(dateIso, filter.selectedWeekOffset)
+            RecapPeriod.CUSTOM_MONTH -> OvertimeTimeUtils.isDateInYearMonth(dateIso, filter.selectedYearMonth)
+            RecapPeriod.ALL_TIME -> true
         }
     }
 
@@ -406,6 +462,20 @@ class CatatLemburViewModel(
         _recapFilter.value = _recapFilter.value.copy(period = period)
     }
 
+    fun setRecapSpecificDate(dateIso: String) {
+        _recapFilter.value = _recapFilter.value.copy(
+            period = RecapPeriod.SPECIFIC_DATE,
+            selectedDateIso = dateIso
+        )
+    }
+
+    fun setRecapWeekOffset(weekOffset: Int) {
+        _recapFilter.value = _recapFilter.value.copy(
+            period = RecapPeriod.THIS_WEEK,
+            selectedWeekOffset = weekOffset
+        )
+    }
+
     fun setRecapYearMonth(yearMonth: String) {
         _recapFilter.value = _recapFilter.value.copy(
             period = RecapPeriod.CUSTOM_MONTH,
@@ -420,8 +490,9 @@ class CatatLemburViewModel(
     fun currentPeriodLabel(): String {
         val filter = _recapFilter.value
         return when (filter.period) {
-            RecapPeriod.THIS_WEEK -> "Minggu Ini"
-            RecapPeriod.THIS_MONTH -> "Bulan Ini (${OvertimeTimeUtils.formatYearMonthIndonesian(OvertimeTimeUtils.currentYearMonth())})"
+            RecapPeriod.TODAY -> "Hari Ini (${OvertimeTimeUtils.formatDateIndonesian(OvertimeTimeUtils.todayIso())})"
+            RecapPeriod.SPECIFIC_DATE -> OvertimeTimeUtils.formatDateIndonesian(filter.selectedDateIso)
+            RecapPeriod.THIS_WEEK -> OvertimeTimeUtils.formatWeekSelectionLabel(filter.selectedWeekOffset)
             RecapPeriod.CUSTOM_MONTH -> OvertimeTimeUtils.formatYearMonthIndonesian(filter.selectedYearMonth)
             RecapPeriod.ALL_TIME -> "Semua Waktu"
         }
@@ -468,18 +539,60 @@ class CatatLemburViewModel(
         fullName: String,
         division: String,
         pin: String,
+        desiredRole: MemberRole = MemberRole.MEMBER,
         onSuccess: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.joinWorkspaceByCode(joinCode, fullName, division, pin)
+            val result = repository.joinWorkspaceByCode(joinCode, fullName, division, pin, desiredRole)
             _isBusy.value = false
-            result.onSuccess { wsId ->
-                selectWorkspace(wsId)
-                showMessage("Berhasil bergabung ke tim!")
+            result.onSuccess { outcome ->
+                selectWorkspace(outcome.workspaceId)
+                val msg = if (outcome.pendingApproval) {
+                    if (outcome.requestedRole == MemberRole.ADMIN) {
+                        "Permintaan bergabung sebagai Admin dikirim. Menunggu persetujuan Admin tim."
+                    } else {
+                        "Permintaan bergabung sebagai Anggota dikirim. Menunggu persetujuan Admin tim."
+                    }
+                } else {
+                    "Berhasil masuk ke ruang kerja tim!"
+                }
+                showMessage(msg)
                 onSuccess()
             }.onFailure { err ->
                 showMessage(err.localizedMessage ?: "Gagal bergabung ke tim.")
+            }
+        }
+    }
+
+    fun approvePendingMember(member: WorkspaceMember, approveAsAdmin: Boolean) {
+        val ws = activeWorkspace.value ?: return
+        val adminName = activeMember.value?.fullName ?: currentUserDisplayName
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.approvePendingMember(ws, member, approveAsAdmin, adminName)
+            _isBusy.value = false
+            result.onSuccess {
+                val roleWord = if (approveAsAdmin) "Admin" else "Anggota"
+                showMessage("${member.fullName} disetujui bergabung sebagai $roleWord.")
+            }.onFailure { err ->
+                showMessage(err.localizedMessage ?: "Gagal menyetujui permintaan bergabung.")
+            }
+        }
+    }
+
+    fun rejectPendingMember(member: WorkspaceMember, reason: String, onSuccess: () -> Unit = {}) {
+        val ws = activeWorkspace.value ?: return
+        val adminName = activeMember.value?.fullName ?: currentUserDisplayName
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.rejectPendingMember(ws, member, adminName, reason)
+            _isBusy.value = false
+            result.onSuccess {
+                showMessage("Permintaan ${member.fullName} ditolak.")
+                onSuccess()
+            }.onFailure { err ->
+                showMessage(err.localizedMessage ?: "Gagal menolak permintaan bergabung.")
             }
         }
     }
@@ -556,12 +669,12 @@ class CatatLemburViewModel(
         }
     }
 
-    fun approveOvertime(entryId: String) {
+    fun approveOvertime(entry: OvertimeEntry) {
         val ws = activeWorkspace.value ?: return
         val adminName = activeMember.value?.fullName ?: currentUserDisplayName
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.approveOvertimeEntry(ws.id, entryId, adminName)
+            val result = repository.approveOvertimeEntry(ws, entry, adminName)
             _isBusy.value = false
             result.onSuccess {
                 showMessage("Lembur disetujui oleh $adminName.")
@@ -571,12 +684,12 @@ class CatatLemburViewModel(
         }
     }
 
-    fun rejectOvertime(entryId: String, reason: String, onSuccess: () -> Unit = {}) {
+    fun rejectOvertime(entry: OvertimeEntry, reason: String, onSuccess: () -> Unit = {}) {
         val ws = activeWorkspace.value ?: return
         val adminName = activeMember.value?.fullName ?: currentUserDisplayName
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.rejectOvertimeEntry(ws.id, entryId, adminName, reason)
+            val result = repository.rejectOvertimeEntry(ws, entry, adminName, reason)
             _isBusy.value = false
             result.onSuccess {
                 showMessage("Pengajuan lembur ditolak dengan catatan.")
@@ -609,6 +722,42 @@ class CatatLemburViewModel(
     fun setShowPayEstimate(enabled: Boolean) {
         viewModelScope.launch {
             preferences.setShowPayEstimate(enabled)
+        }
+    }
+
+    fun updateWorkspaceRateSettings(
+        rateEnabled: Boolean,
+        rateMode: OvertimeRateMode,
+        defaultHourlyRate: Long,
+        tier1HourlyRate: Long,
+        tier2HourlyRate: Long,
+        tier3PlusHourlyRate: Long,
+        onSuccess: () -> Unit = {}
+    ) {
+        val ws = activeWorkspace.value ?: return
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = repository.updateWorkspaceRateSettings(
+                workspaceId = ws.id,
+                rateEnabled = rateEnabled,
+                rateMode = rateMode,
+                defaultHourlyRate = defaultHourlyRate,
+                tier1HourlyRate = tier1HourlyRate,
+                tier2HourlyRate = tier2HourlyRate,
+                tier3PlusHourlyRate = tier3PlusHourlyRate
+            )
+            _isBusy.value = false
+            result.onSuccess {
+                if (rateEnabled) {
+                    preferences.setShowPayEstimate(true)
+                    showMessage("Pengaturan tarif lembur (${rateMode.label}) berhasil disimpan.")
+                } else {
+                    showMessage("Perhitungan tarif lembur dinonaktifkan (mode jam murni).")
+                }
+                onSuccess()
+            }.onFailure { err ->
+                showMessage(err.localizedMessage ?: "Gagal menyimpan pengaturan tarif lembur.")
+            }
         }
     }
 

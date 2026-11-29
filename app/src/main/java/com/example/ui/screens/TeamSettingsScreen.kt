@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
@@ -51,11 +53,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.model.AppThemeMode
 import com.example.model.MemberRole
+import com.example.model.OvertimeRateMode
 import com.example.model.Workspace
 import com.example.model.WorkspaceMember
 import com.example.ui.components.AppIcons
 import com.example.ui.components.MemberRoleBadge
 import com.example.ui.components.QuickGuideDialog
+import com.example.ui.components.SoftNeumorphicCard
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.theme.WhatsAppOnGreen
@@ -73,7 +77,14 @@ fun TeamSettingsScreen(
     onToggleMemberAdmin: (WorkspaceMember, Boolean) -> Unit,
     onUpdateOwnProfile: (fullName: String, division: String, newPin: String?, hourlyRate: Long?) -> Unit,
     onSetShowPayEstimate: (Boolean) -> Unit,
-    onUpdateWorkspaceDefaultRate: (Long) -> Unit,
+    onUpdateWorkspaceRateSettings: (
+        rateEnabled: Boolean,
+        rateMode: OvertimeRateMode,
+        defaultHourlyRate: Long,
+        tier1HourlyRate: Long,
+        tier2HourlyRate: Long,
+        tier3PlusHourlyRate: Long
+    ) -> Unit,
     onUpdateMemberHourlyRate: (memberId: String, memberName: String, hourlyRate: Long) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSwitchWorkspace: () -> Unit,
@@ -88,10 +99,6 @@ fun TeamSettingsScreen(
     val adminCount = members.count { it.parsedRole.isAdminRole }
     val portalUrl = workspace.webPortalUrl?.takeIf { it.isNotBlank() }
         ?: OvertimeTimeUtils.buildWebPortalUrl(workspace.joinCode)
-
-    val ownEffectiveRate = activeMember.effectiveHourlyRate(workspace.defaultHourlyRate)
-    val hasAnyConfiguredRate = ownEffectiveRate > 0L ||
-        (isAdmin && (workspace.defaultHourlyRate > 0L || members.any { it.hourlyRate > 0L }))
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
@@ -111,10 +118,9 @@ fun TeamSettingsScreen(
     ) {
         // Invite Code & Responsive Web Portal Share Card
         item {
-            Surface(
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -133,7 +139,7 @@ fun TeamSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Kode Bergabung & Portal Web (iOS / Desktop)",
+                                text = "Kode Bergabung & Portal Web (iOS Safari / Desktop)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -154,7 +160,6 @@ fun TeamSettingsScreen(
                         }
                     }
 
-                    // Join Code Box
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -195,7 +200,6 @@ fun TeamSettingsScreen(
                         }
                     }
 
-                    // Web Portal URL row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -225,7 +229,6 @@ fun TeamSettingsScreen(
                         }
                     }
 
-                    // WhatsApp Share Button
                     Button(
                         onClick = {
                             val msg = ReportExportUtils.buildWhatsAppInviteMessage(
@@ -257,12 +260,12 @@ fun TeamSettingsScreen(
             }
         }
 
-        // Demo Persona Switcher Banner (only when workspace.demoMode == true)
+        // Demo Persona Switcher Banner
         if (workspace.demoMode) {
             item {
-                Surface(
+                SoftNeumorphicCard(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -294,12 +297,10 @@ fun TeamSettingsScreen(
             }
         }
 
-        // Optional Hourly Overtime Rate & Estimate Toggle Card
+        // Optional Overtime Rate & Flat / Tiered Rate Card
         item {
-            Surface(
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("hourly_rate_settings_card")
@@ -309,142 +310,203 @@ fun TeamSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = AppIcons.Payments,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tarif / Jasa Lembur per Jam (Opsional)",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Kosongkan (Rp 0) jika hanya ingin mencatat durasi jam murni.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Own Rate Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                RoundedCornerShape(10.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tarif Lembur Anda",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val ownRateText = when {
-                                activeMember.hourlyRate > 0L -> "${OvertimeTimeUtils.formatRupiah(activeMember.hourlyRate)} / jam (Khusus)"
-                                workspace.defaultHourlyRate > 0L -> "${OvertimeTimeUtils.formatRupiah(workspace.defaultHourlyRate)} / jam (Default Tim)"
-                                else -> "Belum diatur (Rp 0)"
-                            }
-                            Text(
-                                text = ownRateText,
-                                fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showProfileDialog = true },
-                            enabled = !isBusy,
-                            modifier = Modifier.testTag("edit_own_hourly_rate_button")
-                        ) {
-                            Text("Atur")
-                        }
-                    }
-
-                    // Admin-only Team Default Hourly Rate Row
-                    if (isAdmin) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                    RoundedCornerShape(10.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Payments,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Aktifkan Perhitungan Tarif / Upah Lembur",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                Text(
+                                    text = if (workspace.rateEnabled) {
+                                        "Aktif — mendukung Tarif Rata atau Bertingkat (Jam ke-1, ke-2, ke-3+)."
+                                    } else {
+                                        "Nonaktif — aplikasi hanya menghitung total durasi jam lembur tanpa kolom Rupiah."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (isAdmin) {
+                            Switch(
+                                checked = workspace.rateEnabled,
+                                enabled = !isBusy,
+                                onCheckedChange = { enabled ->
+                                    onUpdateWorkspaceRateSettings(
+                                        enabled,
+                                        workspace.parsedRateMode,
+                                        workspace.defaultHourlyRate,
+                                        workspace.tier1HourlyRate,
+                                        workspace.tier2HourlyRate,
+                                        workspace.tier3PlusHourlyRate
+                                    )
+                                },
+                                modifier = Modifier.testTag("switch_workspace_rate_enabled")
+                            )
+                        }
+                    }
+
+                    if (workspace.rateEnabled) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Rate Mode Summary & Admin Editor Trigger
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Mode Tarif Tim: ${workspace.parsedRateMode.label}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        Text(
+                                            text = OvertimeTimeUtils.describeRateSummary(workspace),
+                                            fontFamily = JetBrainsMono,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.testTag("team_default_rate_text")
+                                        )
+                                    }
+                                    if (isAdmin) {
+                                        OutlinedButton(
+                                            onClick = { showTeamRateDialog = true },
+                                            enabled = !isBusy,
+                                            modifier = Modifier.testTag("edit_team_default_rate_button")
+                                        ) {
+                                            Text("Atur Tarif")
+                                        }
+                                    }
+                                }
+
+                                if (workspace.parsedRateMode == OvertimeRateMode.TIERED) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        TierPreviewChip(
+                                            label = "Jam ke-1",
+                                            amount = workspace.tier1HourlyRate,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TierPreviewChip(
+                                            label = "Jam ke-2",
+                                            amount = workspace.tier2HourlyRate,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TierPreviewChip(
+                                            label = "Jam ke-3+",
+                                            amount = workspace.tier3PlusHourlyRate,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Quick Mode Switcher for Admin (Flat vs Tiered)
+                        if (isAdmin) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = workspace.parsedRateMode == OvertimeRateMode.FLAT,
+                                    onClick = {
+                                        if (workspace.parsedRateMode != OvertimeRateMode.FLAT) {
+                                            onUpdateWorkspaceRateSettings(
+                                                true,
+                                                OvertimeRateMode.FLAT,
+                                                workspace.defaultHourlyRate,
+                                                workspace.tier1HourlyRate,
+                                                workspace.tier2HourlyRate,
+                                                workspace.tier3PlusHourlyRate
+                                            )
+                                        }
+                                    },
+                                    label = { Text("Mode A: Rata / Jam") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("rate_mode_flat_chip")
+                                )
+                                FilterChip(
+                                    selected = workspace.parsedRateMode == OvertimeRateMode.TIERED,
+                                    onClick = {
+                                        if (workspace.parsedRateMode != OvertimeRateMode.TIERED) {
+                                            onUpdateWorkspaceRateSettings(
+                                                true,
+                                                OvertimeRateMode.TIERED,
+                                                workspace.defaultHourlyRate,
+                                                workspace.tier1HourlyRate,
+                                                workspace.tier2HourlyRate,
+                                                workspace.tier3PlusHourlyRate
+                                            )
+                                        }
+                                    },
+                                    label = { Text("Mode B: Bertingkat") },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("rate_mode_tiered_chip")
+                                )
+                            }
+                        }
+
+                        // Local UI toggle to show/hide Rupiah figures on personal screen
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Tarif Default Tim (Pengaturan Admin)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    text = "Tampilkan Estimasi Upah di Layar",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (workspace.defaultHourlyRate > 0L) {
-                                        "${OvertimeTimeUtils.formatRupiah(workspace.defaultHourlyRate)} / jam"
+                                    text = if (showPayEstimate) {
+                                        "Aktif — nominal Rupiah tampil di ringkasan, rekap & ekspor."
                                     } else {
-                                        "Belum diatur (Rp 0)"
+                                        "Disembunyikan di perangkat ini — fokus durasi jam saja."
                                     },
-                                    fontFamily = JetBrainsMono,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.testTag("team_default_rate_text")
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            OutlinedButton(
-                                onClick = { showTeamRateDialog = true },
-                                enabled = !isBusy,
-                                modifier = Modifier.testTag("edit_team_default_rate_button")
-                            ) {
-                                Text("Atur Tim")
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    // Toggle "Tampilkan Estimasi Uang Lembur"
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tampilkan Estimasi Uang Lembur",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = when {
-                                    !hasAnyConfiguredRate -> "Otomatis tersembunyi karena tarif kosong (Rp 0)."
-                                    showPayEstimate -> "Aktif — nominal Rupiah tampil di dashboard, rekap & ekspor."
-                                    else -> "Dimatikan — seluruh nominal Rupiah disembunyikan sementara."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = showPayEstimate,
+                                onCheckedChange = { onSetShowPayEstimate(it) },
+                                modifier = Modifier.testTag("toggle_show_pay_estimate")
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = showPayEstimate && hasAnyConfiguredRate,
-                            enabled = hasAnyConfiguredRate,
-                            onCheckedChange = { onSetShowPayEstimate(it) },
-                            modifier = Modifier.testTag("toggle_show_pay_estimate")
-                        )
                     }
                 }
             }
@@ -467,7 +529,7 @@ fun TeamSettingsScreen(
                         text = if (isPrimaryAdmin) {
                             "Anda dapat mengangkat hingga 10 Admin atau mengatur tarif khusus per anggota"
                         } else if (isAdmin) {
-                            "Daftar Admin & Anggota — Anda dapat mengatur tarif lembur khusus per anggota"
+                            "Daftar Admin & Anggota aktif dalam tim ini"
                         } else {
                             "Daftar Admin & Anggota aktif dalam tim ini"
                         },
@@ -505,11 +567,9 @@ fun TeamSettingsScreen(
         items(members, key = { it.id }) { m ->
             val role = m.parsedRole
             val canToggleRole = isPrimaryAdmin && role != MemberRole.PRIMARY_ADMIN
-            val effectiveRate = m.effectiveHourlyRate(workspace.defaultHourlyRate)
-            Surface(
+            val effectiveFlatRate = m.effectiveHourlyRate(workspace.defaultHourlyRate)
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -536,11 +596,11 @@ fun TeamSettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (effectiveRate > 0L) {
+                            if (workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT && effectiveFlatRate > 0L) {
                                 Spacer(modifier = Modifier.height(3.dp))
                                 val rateOrigin = if (m.hourlyRate > 0L) "Khusus" else "Default Tim"
                                 Text(
-                                    text = "Tarif: ${OvertimeTimeUtils.formatRupiah(effectiveRate)}/jam ($rateOrigin)",
+                                    text = "Tarif: ${OvertimeTimeUtils.formatRupiah(effectiveFlatRate)}/jam ($rateOrigin)",
                                     fontFamily = JetBrainsMono,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
@@ -565,7 +625,7 @@ fun TeamSettingsScreen(
                         }
                     }
 
-                    if (isAdmin) {
+                    if (isAdmin && workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -593,10 +653,8 @@ fun TeamSettingsScreen(
         // App Preferences, PIN Security, Quick Guide & Account Controls
         item {
             Spacer(modifier = Modifier.height(4.dp))
-            Surface(
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -609,9 +667,8 @@ fun TeamSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    // Theme Selector (Light / Dark / System)
                     Text(
-                        text = "Tampilan Tema",
+                        text = "Tampilan Tema (Soft Neumorphism)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -708,7 +765,7 @@ fun TeamSettingsScreen(
     if (showProfileDialog) {
         EditProfilePinDialog(
             member = activeMember,
-            workspaceDefaultRate = workspace.defaultHourlyRate,
+            workspace = workspace,
             isBusy = isBusy,
             onDismiss = { showProfileDialog = false },
             onSave = { name, div, pin, rate ->
@@ -719,26 +776,24 @@ fun TeamSettingsScreen(
     }
 
     if (showTeamRateDialog) {
-        HourlyRateDialog(
-            title = "Tarif Default Tim per Jam",
-            subtitle = "Berlaku untuk seluruh anggota yang tidak memiliki tarif khusus. Kosongkan atau isi 0 untuk menonaktifkan.",
-            initialRate = workspace.defaultHourlyRate,
+        TeamRateConfigDialog(
+            workspace = workspace,
             isBusy = isBusy,
             onDismiss = { showTeamRateDialog = false },
-            onSave = { newRate ->
+            onSave = { mode, flatRate, t1, t2, t3 ->
                 showTeamRateDialog = false
-                onUpdateWorkspaceDefaultRate(newRate)
+                onUpdateWorkspaceRateSettings(true, mode, flatRate, t1, t2, t3)
             }
         )
     }
 
     editingRateMember?.let { target ->
-        HourlyRateDialog(
+        MemberFlatRateDialog(
             title = "Tarif Khusus • ${target.fullName}",
             subtitle = if (workspace.defaultHourlyRate > 0L) {
-                "Kosongkan (0) agar mengikuti Tarif Default Tim (${OvertimeTimeUtils.formatRupiah(workspace.defaultHourlyRate)}/jam)."
+                "Kosongkan (0) agar mengikuti Tarif Rata Tim (${OvertimeTimeUtils.formatRupiah(workspace.defaultHourlyRate)}/jam)."
             } else {
-                "Isi tarif jasa lembur per jam khusus untuk ${target.fullName} (${target.division}). Kosongkan untuk Rp 0."
+                "Isi tarif jasa lembur per jam khusus untuk ${target.fullName} (${target.division})."
             },
             initialRate = target.hourlyRate,
             isBusy = isBusy,
@@ -756,7 +811,188 @@ fun TeamSettingsScreen(
 }
 
 @Composable
-private fun HourlyRateDialog(
+private fun TierPreviewChip(
+    label: String,
+    amount: Long,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = OvertimeTimeUtils.formatRupiahCompact(amount),
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun TeamRateConfigDialog(
+    workspace: Workspace,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (
+        rateMode: OvertimeRateMode,
+        flatRate: Long,
+        tier1: Long,
+        tier2: Long,
+        tier3Plus: Long
+    ) -> Unit
+) {
+    var selectedMode by remember(workspace) { mutableStateOf(workspace.parsedRateMode) }
+    var flatInput by remember(workspace) {
+        mutableStateOf(if (workspace.defaultHourlyRate > 0L) workspace.defaultHourlyRate.toString() else "25000")
+    }
+    var tier1Input by remember(workspace) {
+        mutableStateOf(if (workspace.tier1HourlyRate > 0L) workspace.tier1HourlyRate.toString() else "20000")
+    }
+    var tier2Input by remember(workspace) {
+        mutableStateOf(if (workspace.tier2HourlyRate > 0L) workspace.tier2HourlyRate.toString() else "30000")
+    }
+    var tier3Input by remember(workspace) {
+        mutableStateOf(if (workspace.tier3PlusHourlyRate > 0L) workspace.tier3PlusHourlyRate.toString() else "40000")
+    }
+
+    val flatRate = flatInput.toLongOrNull() ?: 0L
+    val tier1 = tier1Input.toLongOrNull() ?: 0L
+    val tier2 = tier2Input.toLongOrNull() ?: 0L
+    val tier3 = tier3Input.toLongOrNull() ?: 0L
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(imageVector = AppIcons.Payments, contentDescription = null) },
+        title = { Text("Pengaturan Tarif Lembur Tim") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedMode == OvertimeRateMode.FLAT,
+                        onClick = { selectedMode = OvertimeRateMode.FLAT },
+                        label = { Text("Rata / Jam") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = selectedMode == OvertimeRateMode.TIERED,
+                        onClick = { selectedMode = OvertimeRateMode.TIERED },
+                        label = { Text("Bertingkat") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (selectedMode == OvertimeRateMode.FLAT) {
+                    Text(
+                        text = "Mode A — Tarif Rata per Jam berlaku konstan untuk setiap jam lembur (bisa ditimpa per anggota).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = flatInput,
+                        onValueChange = { flatInput = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Tarif Rata per Jam (Rp)") },
+                        placeholder = { Text("25000") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        supportingText = {
+                            Text("Pratinjau: ${OvertimeTimeUtils.formatRupiah(flatRate)} / jam")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_hourly_rate_dialog")
+                    )
+                } else {
+                    Text(
+                        text = "Mode B — Tarif Bertingkat menghitung proporsional berdasarkan urutan jam lembur dalam satu pengajuan:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = tier1Input,
+                        onValueChange = { tier1Input = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Jam ke-1 (0–60 menit)") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_tier1_rate")
+                    )
+                    OutlinedTextField(
+                        value = tier2Input,
+                        onValueChange = { tier2Input = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Jam ke-2 (61–120 menit)") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_tier2_rate")
+                    )
+                    OutlinedTextField(
+                        value = tier3Input,
+                        onValueChange = { tier3Input = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Jam ke-3 dan seterusnya") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_tier3_rate")
+                    )
+                    val sample3h = tier1 + tier2 + tier3
+                    Text(
+                        text = "Contoh lembur 3 jam = ${OvertimeTimeUtils.formatRupiah(sample3h)}",
+                        fontFamily = JetBrainsMono,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isBusy,
+                modifier = Modifier.testTag("save_hourly_rate_button"),
+                onClick = {
+                    onSave(
+                        selectedMode,
+                        flatRate.coerceIn(0L, 100_000_000L),
+                        tier1.coerceIn(0L, 100_000_000L),
+                        tier2.coerceIn(0L, 100_000_000L),
+                        tier3.coerceIn(0L, 100_000_000L)
+                    )
+                }
+            ) {
+                Text("Simpan Tarif")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun MemberFlatRateDialog(
     title: String,
     subtitle: String,
     initialRate: Long,
@@ -783,10 +1019,9 @@ private fun HourlyRateDialog(
                 OutlinedTextField(
                     value = rateInput,
                     onValueChange = { input ->
-                        val digits = input.filter { it.isDigit() }.take(9)
-                        rateInput = digits
+                        rateInput = input.filter { it.isDigit() }.take(9)
                     },
-                    label = { Text("Tarif Jasa Lembur per Jam (Rp)") },
+                    label = { Text("Tarif Khusus per Jam (Rp)") },
                     placeholder = { Text("Contoh: 50000") },
                     prefix = { Text("Rp ") },
                     singleLine = true,
@@ -796,7 +1031,7 @@ private fun HourlyRateDialog(
                             if (parsedRate > 0L) {
                                 "Pratinjau: ${OvertimeTimeUtils.formatRupiah(parsedRate)} / jam"
                             } else {
-                                "Kosong / Rp 0 — estimasi uang lembur tidak ditampilkan"
+                                "Kosong (0) — mengikuti tarif rata tim"
                             }
                         )
                     },
@@ -824,7 +1059,7 @@ private fun HourlyRateDialog(
 @Composable
 private fun EditProfilePinDialog(
     member: WorkspaceMember,
-    workspaceDefaultRate: Long,
+    workspace: Workspace,
     isBusy: Boolean,
     onDismiss: () -> Unit,
     onSave: (fullName: String, division: String, newPin: String?, hourlyRate: Long?) -> Unit
@@ -842,7 +1077,7 @@ private fun EditProfilePinDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(imageVector = Icons.Outlined.Edit, contentDescription = null) },
-        title = { Text("Ubah Profil, PIN & Tarif") },
+        title = { Text("Ubah Profil & PIN") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -859,30 +1094,32 @@ private fun EditProfilePinDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = rateInput,
-                    onValueChange = { input ->
-                        rateInput = input.filter { it.isDigit() }.take(9)
-                        error = null
-                    },
-                    label = { Text("Tarif Jasa Lembur per Jam (Rp, Opsional)") },
-                    placeholder = { Text("Kosongkan jika tidak perlu") },
-                    prefix = { Text("Rp ") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = {
-                        Text(
-                            when {
-                                parsedRate > 0L -> "${OvertimeTimeUtils.formatRupiah(parsedRate)} / jam"
-                                workspaceDefaultRate > 0L -> "Kosong — mengikuti Tarif Default Tim (${OvertimeTimeUtils.formatRupiah(workspaceDefaultRate)}/jam)"
-                                else -> "Kosong / Rp 0 — fokus pencatatan jam murni"
-                            }
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_own_hourly_rate")
-                )
+                if (workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT) {
+                    OutlinedTextField(
+                        value = rateInput,
+                        onValueChange = { input ->
+                            rateInput = input.filter { it.isDigit() }.take(9)
+                            error = null
+                        },
+                        label = { Text("Tarif Khusus per Jam (Rp, Opsional)") },
+                        placeholder = { Text("Kosongkan jika ikut tim") },
+                        prefix = { Text("Rp ") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        supportingText = {
+                            Text(
+                                when {
+                                    parsedRate > 0L -> "${OvertimeTimeUtils.formatRupiah(parsedRate)} / jam"
+                                    workspace.defaultHourlyRate > 0L -> "Mengikuti tarif rata tim (${OvertimeTimeUtils.formatRupiah(workspace.defaultHourlyRate)}/jam)"
+                                    else -> "Kosong / Rp 0"
+                                }
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_own_hourly_rate")
+                    )
+                }
                 OutlinedTextField(
                     value = newPin,
                     onValueChange = { input ->
@@ -918,7 +1155,9 @@ private fun EditProfilePinDialog(
                             fullName.trim(),
                             division.trim(),
                             newPin.takeIf { it.isNotEmpty() },
-                            parsedRate.coerceIn(0L, 100_000_000L)
+                            if (workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT) {
+                                parsedRate.coerceIn(0L, 100_000_000L)
+                            } else null
                         )
                     }
                 }

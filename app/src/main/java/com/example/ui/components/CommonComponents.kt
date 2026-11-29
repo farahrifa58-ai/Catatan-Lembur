@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,10 +33,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.MemberRole
 import com.example.model.OvertimeEntry
@@ -45,8 +49,53 @@ import com.example.ui.theme.LocalStatusColors
 import com.example.util.OvertimeTimeUtils
 
 /**
- * Full-width flat top header with crisp straight bottom edge (0.dp corners),
- * edge-to-edge statusBarsPadding, and subtle hairline divider.
+ * Executive Soft Neumorphism container card:
+ * - Light mode: crisp white card with soft ambient shadow & subtle cool hairline border on #F4F6FA canvas
+ * - Dark mode: elevated #181E2B card with clean 1.dp border on #11151E canvas
+ */
+@Composable
+fun SoftNeumorphicCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color? = null,
+    elevation: Dp? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val statusColors = LocalStatusColors.current
+    val resolvedBorder = borderColor ?: statusColors.cardBorder
+    val resolvedElevation = elevation ?: if (statusColors.isDark) 0.dp else 4.dp
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = containerColor,
+            border = BorderStroke(1.dp, resolvedBorder),
+            shadowElevation = resolvedElevation,
+            tonalElevation = 0.dp
+        ) {
+            Column(content = content)
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = containerColor,
+            border = BorderStroke(1.dp, resolvedBorder),
+            shadowElevation = resolvedElevation,
+            tonalElevation = 0.dp
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+/**
+ * Full-width executive top header with Royal Indigo -> Deep Slate gradient,
+ * edge-to-edge statusBarsPadding, and crisp hairline divider.
  */
 @Composable
 fun FlatTopHeaderBar(
@@ -56,13 +105,13 @@ fun FlatTopHeaderBar(
     actions: @Composable () -> Unit = {}
 ) {
     val statusColors = LocalStatusColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RectangleShape,
-        color = statusColors.headerBackground,
-        contentColor = statusColors.onHeaderBackground,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+    val headerBrush = Brush.horizontalGradient(
+        colors = listOf(statusColors.headerBackgroundStart, statusColors.headerBackgroundEnd)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(headerBrush)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -103,7 +152,7 @@ fun FlatTopHeaderBar(
             }
             HorizontalDivider(
                 thickness = 1.dp,
-                color = statusColors.onHeaderBackground.copy(alpha = 0.12f)
+                color = statusColors.onHeaderBackground.copy(alpha = 0.14f)
             )
         }
     }
@@ -195,8 +244,10 @@ fun OvertimeEntryCard(
     entry: OvertimeEntry,
     showMemberHeader: Boolean,
     estimatedPayRupiah: Long? = null,
+    rateBreakdownLabel: String? = null,
     canEditOrCancel: Boolean = false,
     canAdminReview: Boolean = false,
+    blockedSelfReviewNotice: String? = null,
     onEditClick: (() -> Unit)? = null,
     onCancelClick: (() -> Unit)? = null,
     onApproveClick: (() -> Unit)? = null,
@@ -205,11 +256,9 @@ fun OvertimeEntryCard(
 ) {
     val statusColors = LocalStatusColors.current
 
-    Surface(
+    SoftNeumorphicCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -219,11 +268,20 @@ fun OvertimeEntryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     if (showMemberHeader) {
-                        Text(
-                            text = entry.memberName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = entry.memberName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (!entry.submitterRole.isNullOrBlank()) {
+                                MemberRoleBadge(role = entry.parsedSubmitterRole)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${entry.memberDivision}  •  ${OvertimeTimeUtils.formatDateIndonesian(entry.dateIso)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -249,7 +307,7 @@ fun OvertimeEntryCard(
                     .fillMaxWidth()
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -302,13 +360,23 @@ fun OvertimeEntryCard(
                         Text(
                             text = OvertimeTimeUtils.formatRupiah(estimatedPayRupiah),
                             fontFamily = JetBrainsMono,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelSmall,
                             color = statusColors.onApprovedContainer,
                             modifier = Modifier.testTag("entry_estimated_pay_${entry.id}")
                         )
                     }
                 }
+            }
+
+            if (!rateBreakdownLabel.isNullOrBlank() && rateBreakdownLabel != "-") {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Rincian Tarif: $rateBreakdownLabel",
+                    fontFamily = JetBrainsMono,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -346,7 +414,7 @@ fun OvertimeEntryCard(
             if (entry.parsedStatus == OvertimeStatus.REJECTED && !entry.rejectionReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    color = statusColors.rejectedContainer.copy(alpha = 0.7f),
+                    color = statusColors.rejectedContainer.copy(alpha = 0.75f),
                     contentColor = statusColors.onRejectedContainer,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -355,6 +423,24 @@ fun OvertimeEntryCard(
                         text = "Catatan Admin: ${entry.rejectionReason}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            // Peer-admin review notice if multi-admin views own overtime entry
+            if (!blockedSelfReviewNotice.isNullOrBlank() && entry.parsedStatus == OvertimeStatus.PENDING) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = statusColors.pendingContainer.copy(alpha = 0.7f),
+                    contentColor = statusColors.onPendingContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = blockedSelfReviewNotice,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                     )
                 }
@@ -415,11 +501,12 @@ fun OvertimeEntryCard(
                             onClick = onRejectClick,
                             modifier = Modifier
                                 .weight(1f)
+                                .height(48.dp)
                                 .testTag("reject_entry_${entry.id}"),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f))
                         ) {
                             Icon(
                                 imageVector = AppIcons.Cancel,
@@ -433,8 +520,13 @@ fun OvertimeEntryCard(
                     if (onApproveClick != null) {
                         Button(
                             onClick = onApproveClick,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = statusColors.approvedAccent,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .weight(1f)
+                                .height(48.dp)
                                 .testTag("approve_entry_${entry.id}")
                         ) {
                             Icon(
@@ -460,11 +552,9 @@ fun EmptyStateCard(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Surface(
+    SoftNeumorphicCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(
             modifier = Modifier
@@ -502,7 +592,10 @@ fun EmptyStateCard(
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(14.dp))
-                Button(onClick = onAction) {
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier.height(48.dp)
+                ) {
                     Text(actionLabel)
                 }
             }
@@ -534,28 +627,28 @@ fun QuickGuideDialog(onDismiss: () -> Unit) {
             ) {
                 GuideStepItem(
                     number = "1",
-                    title = "Buat Tim atau Gabung via Kode",
-                    body = "Admin Utama membuat Tim baru untuk mendapatkan Kode Tim (LMB-XXXXXX) dan Link Portal Web yang siap dibagikan ke WhatsApp. Anggota cukup memasukkan Kode Tim, Nama, Divisi, dan PIN 4–6 digit."
+                    title = "Masuk Google & Pilih Peran Jelas",
+                    body = "Daftar/Masuk sebagai ADMIN (buat tim baru atau gabung dengan kode hingga maksimal 10 Admin) atau sebagai ANGGOTA (tanpa batas jumlah). Pendaftar baru menunggu persetujuan real-time dari Admin tim."
                 )
                 GuideStepItem(
                     number = "2",
                     title = "Catat Lembur & Lintas Tengah Malam",
-                    body = "Pilih tanggal, jam mulai, jam selesai, dan keterangan tugas. Sistem menghitung durasi otomatis — termasuk lembur lintas tengah malam (contoh 22:00 s/d 02:00 = 4 jam)."
+                    body = "Anggota maupun Admin dapat mengajukan lembur. Pilih tanggal, jam mulai, jam selesai, dan catatan tugas. Durasi lintas tengah malam (22:00 s/d 02:00 = 4 jam) dihitung otomatis."
                 )
                 GuideStepItem(
                     number = "3",
-                    title = "Approval Multi-Admin (Hingga 10 Admin)",
-                    body = "Admin Utama dapat mengangkat hingga 10 Admin di menu Tim. Setiap Admin dapat menyetujui lembur dalam 1 klik atau menolak beserta catatan alasan. Nama Admin pemroses tercatat transparan."
+                    title = "Persetujuan Real-Time & Tarif Opsional",
+                    body = "Admin dapat menyetujui anggota baru & pengajuan lembur secara real-time (lembur Admin disetujui oleh Admin lain jika tim memiliki >1 Admin). Tarif per jam (Rata atau Bertingkat Jam ke-1, ke-2, ke-3+) bersifat opsional."
                 )
                 GuideStepItem(
                     number = "4",
-                    title = "Rekap Otomatis & Ekspor Excel/PDF/WA",
-                    body = "Statistik mingguan, bulanan, dan tahunan hanya menghitung lembur berstatus Disetujui. Gunakan tab Rekap untuk ekspor file Excel (.xlsx), PDF siap cetak, atau kirim ringkasan rapi ke WhatsApp."
+                    title = "Laporan Lengkap & Ekspor PDF A4 / Excel",
+                    body = "Filter periode Hari Ini, Tanggal Spesifik, Mingguan, atau Bulanan serta per anggota. Ekspor PDF A4 siap cetak, Excel (.xlsx) dengan rincian tarif & tanda tangan, atau kirim ke WhatsApp."
                 )
                 GuideStepItem(
                     number = "5",
-                    title = "Mode Demo Instan",
-                    body = "Gunakan tombol Coba Mode Demo untuk langsung mencoba 1 Tim lengkap berisi 5 Admin, 5 Anggota, dan 12 riwayat lembur. Anda juga dapat berganti peran demo dari header atas."
+                    title = "Sinkronisasi iOS & Android Real-Time",
+                    body = "Pengguna iPhone/iOS dapat mengakses Portal Web Safari yang terhubung ke database Firebase yang sama persis dengan Android."
                 )
             }
         },

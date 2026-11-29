@@ -49,6 +49,7 @@ import com.example.ui.components.AppIcons
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.MemberRoleBadge
 import com.example.ui.components.OvertimeEntryCard
+import com.example.ui.components.SoftNeumorphicCard
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.WhatsAppGreen
@@ -68,7 +69,7 @@ fun MemberDashboardScreen(
 ) {
     val context = LocalContext.current
     val statusColors = LocalStatusColors.current
-    val showPay = showPayEstimate && stats.effectiveHourlyRate > 0L
+    val showPay = workspace.rateEnabled && showPayEstimate
     var statusFilter by remember { mutableStateOf<OvertimeStatus?>(null) }
     var pendingCancelEntry by remember { mutableStateOf<OvertimeEntry?>(null) }
 
@@ -84,10 +85,8 @@ fun MemberDashboardScreen(
     ) {
         // Profile welcome banner
         item {
-            Surface(
+            SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -150,12 +149,12 @@ fun MemberDashboardScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Optional Monthly Overtime Pay Estimate Card (hidden cleanly if rate == 0 or toggled off)
+                // Optional Monthly Overtime Pay Estimate Card (only when workspace.rateEnabled is true)
                 if (showPay) {
-                    Surface(
+                    SoftNeumorphicCard(
                         shape = RoundedCornerShape(14.dp),
-                        color = statusColors.approvedContainer.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, statusColors.onApprovedContainer.copy(alpha = 0.25f)),
+                        containerColor = statusColors.approvedContainer.copy(alpha = 0.72f),
+                        borderColor = statusColors.onApprovedContainer.copy(alpha = 0.25f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("dashboard_monthly_pay_card")
@@ -177,7 +176,7 @@ fun MemberDashboardScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Estimasi Jasa Lembur Bulan Ini",
+                                        text = "Estimasi Upah Lembur Bulan Ini",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = statusColors.onApprovedContainer
@@ -194,7 +193,7 @@ fun MemberDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "${OvertimeTimeUtils.formatDuration(stats.approvedMonthMinutes)} × ${OvertimeTimeUtils.formatRupiah(stats.effectiveHourlyRate)}/jam",
+                                    text = "${OvertimeTimeUtils.formatDuration(stats.approvedMonthMinutes)} • ${OvertimeTimeUtils.describeRateSummary(workspace, member)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = statusColors.onApprovedContainer.copy(alpha = 0.85f)
                                 )
@@ -234,14 +233,14 @@ fun MemberDashboardScreen(
                             OvertimeTimeUtils.isDateInCurrentMonth(it.dateIso)
                         }
                         val msg = ReportExportUtils.buildWhatsAppSummaryMessage(
-                            workspaceName = workspace.name,
+                            workspace = workspace,
                             scopeLabel = "${member.fullName} (${member.division})",
                             periodLabel = "Bulan Ini (${OvertimeTimeUtils.formatYearMonthIndonesian(OvertimeTimeUtils.currentYearMonth())})",
                             entries = monthEntries,
+                            membersById = mapOf(member.id to member),
                             approvedMinutes = stats.approvedMonthMinutes,
                             pendingMinutes = stats.pendingMonthMinutes,
                             includePayEstimate = showPay,
-                            singleMemberHourlyRate = stats.effectiveHourlyRate,
                             totalApprovedPay = stats.approvedMonthPay
                         )
                         ReportExportUtils.shareTextToWhatsApp(context, msg)
@@ -269,7 +268,7 @@ fun MemberDashboardScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Riwayat Lembur Pribadi (${filteredEntries.size})",
+                    text = "Riwayat Lembur Saya (${filteredEntries.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -297,7 +296,7 @@ fun MemberDashboardScreen(
             item {
                 EmptyStateCard(
                     title = "Belum Ada Catatan Lembur",
-                    subtitle = "Catat jam lembur kerja Anda di sini. Durasi dihitung otomatis termasuk lembur lintas tengah malam.",
+                    subtitle = "Catat jam lembur kerja Anda di sini (baik Anggota maupun Admin). Durasi lintas tengah malam dihitung otomatis.",
                     actionLabel = "Catat Lembur Pertama",
                     onAction = onOpenNewOvertime
                 )
@@ -305,12 +304,17 @@ fun MemberDashboardScreen(
         } else {
             items(filteredEntries, key = { it.id }) { entry ->
                 val entryPay = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
-                    OvertimeTimeUtils.calculateOvertimePay(entry.durationMinutes.toInt(), stats.effectiveHourlyRate)
+                    OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
                 } else null
+                val breakdown = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
+                    OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
+                } else null
+
                 OvertimeEntryCard(
                     entry = entry,
                     showMemberHeader = false,
                     estimatedPayRupiah = entryPay,
+                    rateBreakdownLabel = breakdown,
                     canEditOrCancel = entry.parsedStatus == OvertimeStatus.PENDING,
                     onEditClick = { onEditEntry(entry) },
                     onCancelClick = { pendingCancelEntry = entry }
@@ -369,14 +373,14 @@ private fun StatKpiCard(
     val borderColor = if (highlighted) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        statusColors.cardBorder
     }
 
-    Surface(
+    SoftNeumorphicCard(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = bg,
-        border = BorderStroke(1.dp, borderColor)
+        containerColor = bg,
+        borderColor = borderColor
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(

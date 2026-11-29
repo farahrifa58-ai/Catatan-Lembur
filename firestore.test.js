@@ -669,3 +669,217 @@ test("Admins can set team defaultHourlyRate and per-member hourlyRate; members c
   );
 });
 
+// --- 7. PENDING MEMBER & CANDIDATE ADMIN ONBOARDING, TIERED RATES, AND PEER-ADMIN OVERTIME APPROVAL ---
+test("Pending member / candidate admin onboarding, co-admin approval, and max 10 admin cap work securely", async () => {
+  await seedWorkspaceWithOwnerAndMember();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
+  const candidateDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const ts = pastTime(1500);
+
+  // Candidate joins workspace memberUids
+  await assertSucceeds(
+    candidateDb.collection("workspaces").doc("ws_main").update({
+      memberUids: [OWNER_UID, ADMIN_UID, MEMBER_UID, OUTSIDER_UID],
+      updatedAt: ts,
+    })
+  );
+
+  // Candidate cannot directly create APPROVED ADMIN profile
+  await assertFails(
+    candidateDb
+      .collection("workspaces")
+      .doc("ws_main")
+      .collection("members")
+      .doc(OUTSIDER_UID)
+      .set({
+        workspaceId: "ws_main",
+        userId: OUTSIDER_UID,
+        fullName: "Deni Calon Admin",
+        division: "Operasional",
+        role: "ADMIN",
+        requestedRole: "ADMIN",
+        membershipStatus: "APPROVED",
+        pinHash: "",
+        active: true,
+        memberUids: [OWNER_UID, ADMIN_UID, MEMBER_UID, OUTSIDER_UID],
+        createdAt: ts,
+        updatedAt: ts,
+      })
+  );
+
+  // Candidate creates PENDING profile requesting ADMIN
+  const candMemberRef = candidateDb
+    .collection("workspaces")
+    .doc("ws_main")
+    .collection("members")
+    .doc(OUTSIDER_UID);
+
+  await assertSucceeds(
+    candMemberRef.set({
+      workspaceId: "ws_main",
+      userId: OUTSIDER_UID,
+      fullName: "Deni Calon Admin",
+      division: "Operasional",
+      role: "MEMBER",
+      requestedRole: "ADMIN",
+      membershipStatus: "PENDING",
+      pinHash: "",
+      active: false,
+      memberUids: [OWNER_UID, ADMIN_UID, MEMBER_UID, OUTSIDER_UID],
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Candidate cannot self-approve
+  await assertFails(
+    candMemberRef.update({
+      membershipStatus: "APPROVED",
+      active: true,
+      role: "ADMIN",
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // Co-Admin approves candidate into adminUids (total 3 <= 10) and updates invite adminCount
+  await assertSucceeds(
+    adminDb.collection("workspaces").doc("ws_main").update({
+      adminUids: [OWNER_UID, ADMIN_UID, OUTSIDER_UID],
+      updatedAt: pastTime(800),
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("workspaceInvites").doc("LMB-84K2PQ").update({
+      adminCount: 3,
+    })
+  );
+  await assertSucceeds(
+    adminDb
+      .collection("workspaces")
+      .doc("ws_main")
+      .collection("members")
+      .doc(OUTSIDER_UID)
+      .update({
+        membershipStatus: "APPROVED",
+        active: true,
+        role: "ADMIN",
+        reviewedByUid: ADMIN_UID,
+        reviewedByName: "Budi Santoso",
+        updatedAt: pastTime(700),
+      })
+  );
+
+  // Co-Admin cannot push adminUids past 10
+  await assertFails(
+    adminDb.collection("workspaces").doc("ws_main").update({
+      adminUids: [
+        OWNER_UID,
+        ADMIN_UID,
+        OUTSIDER_UID,
+        "a4",
+        "a5",
+        "a6",
+        "a7",
+        "a8",
+        "a9",
+        "a10",
+        "a11",
+      ],
+      updatedAt: pastTime(400),
+    })
+  );
+});
+
+test("Admins can configure flat & tiered overtime rates and peer-admin approval applies to multi-admin overtime", async () => {
+  await seedWorkspaceWithOwnerAndMember(false);
+  const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
+  const memberDb = testEnv.authenticatedContext(MEMBER_UID).firestore();
+  const ts = pastTime(2500);
+
+  // Admin enables tiered rate calculation
+  await assertSucceeds(
+    adminDb.collection("workspaces").doc("ws_main").update({
+      rateEnabled: true,
+      rateMode: "TIERED",
+      defaultHourlyRate: 25000,
+      tier1HourlyRate: 20000,
+      tier2HourlyRate: 30000,
+      tier3PlusHourlyRate: 40000,
+      updatedAt: ts,
+    })
+  );
+
+  // Invalid rateMode rejected
+  await assertFails(
+    adminDb.collection("workspaces").doc("ws_main").update({
+      rateMode: "INVALID_MODE",
+      updatedAt: ts,
+    })
+  );
+
+  // Member cannot alter rate settings
+  await assertFails(
+    memberDb.collection("workspaces").doc("ws_main").update({
+      rateEnabled: false,
+      updatedAt: ts,
+    })
+  );
+
+  // Owner (one of 2 admins) submits overtime
+  const adminOtRef = ownerDb
+    .collection("workspaces")
+    .doc("ws_main")
+    .collection("overtimeEntries")
+    .doc("ot_owner_1");
+
+  await assertSucceeds(
+    adminOtRef.set({
+      workspaceId: "ws_main",
+      userId: OWNER_UID,
+      memberId: OWNER_UID,
+      memberName: "Alice Utama",
+      memberDivision: "HR & Operations",
+      submitterRole: "PRIMARY_ADMIN",
+      dateIso: "2026-11-26",
+      startTime: "18:00",
+      endTime: "21:00",
+      durationMinutes: 180,
+      overnight: false,
+      notes: "Audit penggajian bulanan",
+      status: "PENDING",
+      memberUids: [OWNER_UID, ADMIN_UID, MEMBER_UID],
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // In a multi-admin team (adminUids = 2, demoMode = false), Owner cannot self-approve own overtime
+  await assertFails(
+    adminOtRef.update({
+      status: "APPROVED",
+      reviewedByUid: OWNER_UID,
+      reviewedByName: "Alice Utama",
+      reviewedAt: pastTime(500),
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // Co-Admin can approve Owner's overtime
+  await assertSucceeds(
+    adminDb
+      .collection("workspaces")
+      .doc("ws_main")
+      .collection("overtimeEntries")
+      .doc("ot_owner_1")
+      .update({
+        status: "APPROVED",
+        reviewedByUid: ADMIN_UID,
+        reviewedByName: "Budi Santoso",
+        reviewedAt: pastTime(400),
+        updatedAt: pastTime(400),
+      })
+  );
+});
+
+

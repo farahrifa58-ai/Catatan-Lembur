@@ -12,56 +12,74 @@ import androidx.compose.ui.graphics.Color
 
 @Immutable
 data class StatusColors(
+    val isDark: Boolean,
     val approvedContainer: Color,
     val onApprovedContainer: Color,
+    val approvedAccent: Color,
     val pendingContainer: Color,
     val onPendingContainer: Color,
+    val pendingAccent: Color,
     val rejectedContainer: Color,
     val onRejectedContainer: Color,
-    val headerBackground: Color,
+    val rejectedAccent: Color,
+    val headerBackgroundStart: Color,
+    val headerBackgroundEnd: Color,
     val onHeaderBackground: Color,
-    val headerSubtitle: Color
+    val headerSubtitle: Color,
+    val cardBorder: Color
 )
 
 private val LightStatusColors = StatusColors(
+    isDark = false,
     approvedContainer = ApprovedBgLight,
     onApprovedContainer = ApprovedFgLight,
+    approvedAccent = ApprovedAccent,
     pendingContainer = PendingBgLight,
     onPendingContainer = PendingFgLight,
+    pendingAccent = PendingAccent,
     rejectedContainer = RejectedBgLight,
     onRejectedContainer = RejectedFgLight,
-    headerBackground = EmeraldPrimaryLight,
+    rejectedAccent = RejectedAccent,
+    headerBackgroundStart = DeepSlateIndigoLight,
+    headerBackgroundEnd = RoyalIndigoLight,
     onHeaderBackground = Color.White,
-    headerSubtitle = Color(0xFFCCFBF1)
+    headerSubtitle = Color(0xFFDBEAFE),
+    cardBorder = Color(0xFFE1E7F2)
 )
 
 private val DarkStatusColors = StatusColors(
+    isDark = true,
     approvedContainer = ApprovedBgDark,
     onApprovedContainer = ApprovedFgDark,
+    approvedAccent = ApprovedAccent,
     pendingContainer = PendingBgDark,
     onPendingContainer = PendingFgDark,
+    pendingAccent = PendingAccent,
     rejectedContainer = RejectedBgDark,
     onRejectedContainer = RejectedFgDark,
-    headerBackground = Color(0xFF0F172A),
+    rejectedAccent = RejectedAccent,
+    headerBackgroundStart = Color(0xFF131C31),
+    headerBackgroundEnd = Color(0xFF1E3A8A),
     onHeaderBackground = Color(0xFFF8FAFC),
-    headerSubtitle = Color(0xFF5EEAD4)
+    headerSubtitle = Color(0xFF93C5FD),
+    cardBorder = Color(0xFF2A344A)
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldPrimaryLight,
-    onPrimary = EmeraldOnPrimaryLight,
-    primaryContainer = EmeraldPrimaryContainerLight,
-    onPrimaryContainer = EmeraldOnPrimaryContainerLight,
+    primary = RoyalIndigoLight,
+    onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight,
+    onPrimaryContainer = OnPrimaryContainerLight,
     secondary = SlateSecondaryLight,
-    onSecondary = SlateOnSecondaryLight,
-    secondaryContainer = SlateSecondaryContainerLight,
-    onSecondaryContainer = SlateOnSecondaryContainerLight,
-    tertiary = TealTertiaryLight,
-    onTertiary = TealOnTertiaryLight,
-    tertiaryContainer = TealTertiaryContainerLight,
-    onTertiaryContainer = TealOnTertiaryContainerLight,
+    onSecondary = OnSecondaryLight,
+    secondaryContainer = SecondaryContainerLight,
+    onSecondaryContainer = OnSecondaryContainerLight,
+    tertiary = EmeraldTertiaryLight,
+    onTertiary = OnTertiaryLight,
+    tertiaryContainer = TertiaryContainerLight,
+    onTertiaryContainer = OnTertiaryContainerLight,
     background = BackgroundLight,
     onBackground = OnBackgroundLight,
     surface = SurfaceLight,
@@ -77,18 +95,18 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = EmeraldPrimaryDark,
-    onPrimary = EmeraldOnPrimaryDark,
-    primaryContainer = EmeraldPrimaryContainerDark,
-    onPrimaryContainer = EmeraldOnPrimaryContainerDark,
+    primary = RoyalIndigoDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark,
+    onPrimaryContainer = OnPrimaryContainerDark,
     secondary = SlateSecondaryDark,
-    onSecondary = SlateOnSecondaryDark,
-    secondaryContainer = SlateSecondaryContainerDark,
-    onSecondaryContainer = SlateOnSecondaryContainerDark,
-    tertiary = TealTertiaryDark,
-    onTertiary = TealOnTertiaryDark,
-    tertiaryContainer = TealTertiaryContainerDark,
-    onTertiaryContainer = TealOnTertiaryContainerDark,
+    onSecondary = OnSecondaryDark,
+    secondaryContainer = SecondaryContainerDark,
+    onSecondaryContainer = OnSecondaryContainerDark,
+    tertiary = EmeraldTertiaryDark,
+    onTertiary = OnTertiaryDark,
+    tertiaryContainer = TertiaryContainerDark,
+    onTertiaryContainer = OnTertiaryContainerDark,
     background = BackgroundDark,
     onBackground = OnBackgroundDark,
     surface = SurfaceDark,

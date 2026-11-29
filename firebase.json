@@ -1,10 +1,24 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-catatlem-47562a2b-b9ca-40ba-a200-f169ddb1d1d9",
+      "database": "ai-studio-android-catatanl-1e1fbdbf-7435-42d0-99df-98c42453f136",
       "rules": "firestore.rules"
     }
   ],
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",

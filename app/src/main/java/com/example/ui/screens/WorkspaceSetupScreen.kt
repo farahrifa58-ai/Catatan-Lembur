@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,16 +40,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.model.MemberRole
 import com.example.model.Workspace
 import com.example.ui.components.AppIcons
 import com.example.ui.components.FlatTopHeaderBar
 import com.example.ui.components.QuickGuideDialog
+import com.example.ui.components.SoftNeumorphicCard
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalStatusColors
 
 @Composable
 fun WorkspaceSetupScreen(
@@ -63,12 +66,13 @@ fun WorkspaceSetupScreen(
     onBack: () -> Unit,
     onSelectWorkspace: (String) -> Unit,
     onCreateWorkspace: (teamName: String, ownerName: String, ownerDivision: String, pin: String) -> Unit,
-    onJoinWorkspace: (joinCode: String, fullName: String, division: String, pin: String) -> Unit,
+    onJoinWorkspace: (joinCode: String, fullName: String, division: String, pin: String, desiredRole: MemberRole) -> Unit,
     onStartDemoMode: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val statusColors = LocalStatusColors.current
     var showCreateDialog by remember { mutableStateOf(false) }
-    var showJoinDialog by remember { mutableStateOf(false) }
+    var joinDialogRole by remember { mutableStateOf<MemberRole?>(null) }
     var showGuideDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -78,8 +82,8 @@ fun WorkspaceSetupScreen(
             .navigationBarsPadding()
     ) {
         FlatTopHeaderBar(
-            title = "Ruang Kerja Tim",
-            subtitle = "Halo, $currentUserDisplayName",
+            title = "Pilih Peran & Ruang Kerja",
+            subtitle = "Login Google: $currentUserDisplayName",
             navigationIcon = if (canNavigateBack) {
                 {
                     IconButton(
@@ -88,6 +92,7 @@ fun WorkspaceSetupScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            tint = statusColors.onHeaderBackground,
                             contentDescription = "Kembali"
                         )
                     }
@@ -102,6 +107,7 @@ fun WorkspaceSetupScreen(
                 ) {
                     Icon(
                         imageVector = AppIcons.HelpOutline,
+                        tint = statusColors.onHeaderBackground,
                         contentDescription = "Panduan penggunaan"
                     )
                 }
@@ -111,6 +117,7 @@ fun WorkspaceSetupScreen(
                 ) {
                     Icon(
                         imageVector = if (isDarkTheme) AppIcons.LightMode else AppIcons.DarkMode,
+                        tint = statusColors.onHeaderBackground,
                         contentDescription = "Ubah mode terang/gelap"
                     )
                 }
@@ -120,6 +127,7 @@ fun WorkspaceSetupScreen(
                 ) {
                     Icon(
                         imageVector = AppIcons.Logout,
+                        tint = statusColors.onHeaderBackground,
                         contentDescription = "Keluar akun Google"
                     )
                 }
@@ -136,7 +144,7 @@ fun WorkspaceSetupScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = 620.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Existing Workspaces (if any)
@@ -147,14 +155,12 @@ fun WorkspaceSetupScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     existingWorkspaces.forEach { ws ->
-                        Surface(
+                        SoftNeumorphicCard(
+                            onClick = { onSelectWorkspace(ws.id) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelectWorkspace(ws.id) }
                                 .testTag("workspace_card_${ws.id}"),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(16.dp),
@@ -183,7 +189,7 @@ fun WorkspaceSetupScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Kode: ${ws.joinCode}  •  ${ws.adminUids.size} Admin",
+                                        text = "Kode: ${ws.joinCode}  •  ${ws.adminUids.size}/10 Admin",
                                         fontFamily = JetBrainsMono,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -201,46 +207,69 @@ fun WorkspaceSetupScreen(
                 }
 
                 Text(
-                    text = "Pilih Cara Memulai",
+                    text = "Pilih Peran Anda untuk Bergabung / Membuat Tim",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                // Option 1: Create New Team (Become Primary Admin)
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
+                // BIG CARD 1: Daftar / Masuk sebagai ADMIN (Create New OR Join via Code up to max 10 Admins)
+                SoftNeumorphicCard(
+                    shape = RoundedCornerShape(18.dp),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("role_card_admin")
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .background(
-                                        MaterialTheme.colorScheme.primaryContainer,
-                                        RoundedCornerShape(12.dp)
+                                        MaterialTheme.colorScheme.primary,
+                                        RoundedCornerShape(14.dp)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = AppIcons.AddBusiness,
+                                    imageVector = AppIcons.AdminPanelSettings,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Daftar / Masuk sebagai ADMIN",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Dibatasi Maksimal 10 Admin / Tim",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Buat Tim / Perusahaan Baru",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Jadi Admin Utama, buat Kode Tim unik (LMB-XXXXXX) & Link Web WhatsApp",
+                                    text = "Buat tim/workspace baru sebagai Admin Utama, atau gabung sebagai Admin ke tim yang sudah ada (menunggu persetujuan Admin tim).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -254,83 +283,134 @@ fun WorkspaceSetupScreen(
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("open_create_workspace_button"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(12.dp)
                         ) {
+                            Icon(
+                                imageVector = AppIcons.AddBusiness,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text("Buat Tim Baru (Admin Utama)")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { joinDialogRole = MemberRole.ADMIN },
+                            enabled = !isBusy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("open_join_as_admin_button"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.AdminPanelSettings,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Gabung sebagai Admin (Kode Tim)")
                         }
                     }
                 }
 
-                // Option 2: Join Existing Team via Invite Code
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
+                // BIG CARD 2: Daftar / Masuk sebagai ANGGOTA (Unlimited Members)
+                SoftNeumorphicCard(
+                    shape = RoundedCornerShape(18.dp),
+                    borderColor = statusColors.approvedAccent.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("role_card_member")
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .background(
-                                        MaterialTheme.colorScheme.secondaryContainer,
-                                        RoundedCornerShape(12.dp)
+                                        statusColors.approvedContainer,
+                                        RoundedCornerShape(14.dp)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = AppIcons.GroupAdd,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
+                                    tint = statusColors.onApprovedContainer,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Gabung ke Tim (Kode Undangan)",
+                                    text = "Daftar / Masuk sebagai ANGGOTA",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Surface(
+                                    color = statusColors.approvedContainer,
+                                    contentColor = statusColors.onApprovedContainer,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Jumlah Anggota Tanpa Batas",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Masukkan Kode Tim, Nama Lengkap, Divisi/Jabatan, & PIN 4–6 digit",
+                                    text = "Masukkan Kode Tim dari Admin perusahaan Anda. Permintaan masuk akan dikirim real-time ke seluruh Admin tim.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
-                        OutlinedButton(
-                            onClick = { showJoinDialog = true },
+                        Button(
+                            onClick = { joinDialogRole = MemberRole.MEMBER },
                             enabled = !isBusy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = statusColors.approvedAccent,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("open_join_workspace_button"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Gabung dengan Kode Tim")
+                            Icon(
+                                imageVector = AppIcons.GroupAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Daftar / Gabung sebagai Anggota")
                         }
                     }
                 }
 
                 // Option 3: Instant Demo Mode Seed (1 Team, 5 Admins, 5 Members, 12 Entries)
-                Surface(
+                SoftNeumorphicCard(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(42.dp)
                                     .background(
                                         MaterialTheme.colorScheme.primary,
                                         RoundedCornerShape(12.dp)
@@ -351,20 +431,16 @@ fun WorkspaceSetupScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Otomatis buat 1 Tim contoh dengan 5 Admin, 5 Anggota & 12 data lembur (Disetujui, Menunggu, Ditolak)",
+                                    text = "Buat 1 Tim simulasi lengkap dengan 5 Admin, 5 Anggota & 12 data lembur.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Button(
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
                             onClick = onStartDemoMode,
                             enabled = !isBusy,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -374,7 +450,6 @@ fun WorkspaceSetupScreen(
                             if (isBusy) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.onSecondary,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -386,7 +461,6 @@ fun WorkspaceSetupScreen(
                     }
                 }
 
-                // Quick Guide Banner Button
                 TextButton(
                     onClick = { showGuideDialog = true },
                     modifier = Modifier
@@ -417,14 +491,18 @@ fun WorkspaceSetupScreen(
         )
     }
 
-    if (showJoinDialog) {
+    joinDialogRole?.let { targetRole ->
         JoinWorkspaceDialog(
+            desiredRole = targetRole,
             defaultName = currentUserDisplayName,
             isBusy = isBusy,
-            onDismiss = { showJoinDialog = false },
+            onDismiss = { joinDialogRole = null },
+            onSwitchRole = {
+                joinDialogRole = if (targetRole == MemberRole.ADMIN) MemberRole.MEMBER else MemberRole.ADMIN
+            },
             onSubmit = { code, name, div, pin ->
-                showJoinDialog = false
-                onJoinWorkspace(code, name, div, pin)
+                joinDialogRole = null
+                onJoinWorkspace(code, name, div, pin, targetRole)
             }
         )
     }
@@ -449,7 +527,7 @@ private fun CreateWorkspaceDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Buat Tim / Perusahaan Baru") },
+        title = { Text("Buat Tim Baru (Admin Utama)") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -492,7 +570,7 @@ private fun CreateWorkspaceDialog(
                         }
                     },
                     label = { Text("PIN Keamanan 4–6 Digit (Opsional)") },
-                    placeholder = { Text("Untuk login ulang di iOS / Web") },
+                    placeholder = { Text("Opsional untuk verifikasi tambahan") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     visualTransformation = PasswordVisualTransformation(),
@@ -533,9 +611,11 @@ private fun CreateWorkspaceDialog(
 
 @Composable
 private fun JoinWorkspaceDialog(
+    desiredRole: MemberRole,
     defaultName: String,
     isBusy: Boolean,
     onDismiss: () -> Unit,
+    onSwitchRole: () -> Unit,
     onSubmit: (joinCode: String, fullName: String, division: String, pin: String) -> Unit
 ) {
     var joinCode by remember { mutableStateOf("") }
@@ -544,14 +624,51 @@ private fun JoinWorkspaceDialog(
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val isAdminJoin = desiredRole == MemberRole.ADMIN
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gabung ke Tim") },
+        title = {
+            Text(
+                if (isAdminJoin) "Daftar / Gabung sebagai Admin"
+                else "Daftar / Gabung sebagai Anggota"
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Surface(
+                    color = if (isAdminJoin) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            text = if (isAdminJoin) {
+                                "Peran: Calon Admin (Maks. 10 Admin aktif per tim). Permintaan akan disetujui secara real-time oleh Admin tim."
+                            } else {
+                                "Peran: Anggota Tim (Tanpa batas kuota). Permintaan masuk akan disetujui secara real-time oleh Admin tim."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(
+                            onClick = onSwitchRole,
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(
+                                if (isAdminJoin) "Ganti ke Anggota" else "Daftar sebagai Admin"
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = joinCode,
                     onValueChange = { joinCode = it.uppercase(); error = null },
@@ -589,7 +706,7 @@ private fun JoinWorkspaceDialog(
                             error = null
                         }
                     },
-                    label = { Text("PIN Keamanan (4–6 Digit)") },
+                    label = { Text("PIN Keamanan 4–6 Digit (Opsional)") },
                     placeholder = { Text("Contoh: 1234") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -616,12 +733,12 @@ private fun JoinWorkspaceDialog(
                         joinCode.trim().length < 4 -> error = "Masukkan Kode Bergabung Tim yang valid."
                         fullName.trim().length < 2 -> error = "Nama lengkap minimal 2 karakter."
                         division.trim().isEmpty() -> error = "Divisi / Jabatan wajib diisi."
-                        pin.length !in 4..6 -> error = "PIN wajib 4–6 digit angka."
+                        pin.isNotEmpty() && pin.length !in 4..6 -> error = "PIN wajib 4–6 digit angka."
                         else -> onSubmit(joinCode, fullName, division, pin)
                     }
                 }
             ) {
-                Text("Gabung Tim")
+                Text(if (isAdminJoin) "Kirim Permintaan Admin" else "Kirim Permintaan Anggota")
             }
         },
         dismissButton = {

@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.example.ui.components.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,7 +46,10 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.attemptAutoSignIn
 import com.example.data.onGoogleSignInClicked
+import com.example.ui.components.AppIcons
 import com.example.ui.components.FlatTopHeaderBar
+import com.example.ui.components.SoftNeumorphicCard
+import com.example.ui.theme.LocalStatusColors
 
 @Composable
 fun AuthScreen(
@@ -58,6 +59,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val statusColors = LocalStatusColors.current
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var isLoading by remember { mutableStateOf(false) }
@@ -87,7 +89,7 @@ fun AuthScreen(
     ) {
         FlatTopHeaderBar(
             title = "Catat Lembur",
-            subtitle = "Manajemen Jam Lembur Tim Real-Time",
+            subtitle = "Executive Overtime Management • Android & iOS Web",
             actions = {
                 IconButton(
                     onClick = onToggleTheme,
@@ -95,6 +97,7 @@ fun AuthScreen(
                 ) {
                     Icon(
                         imageVector = if (isDarkTheme) AppIcons.LightMode else AppIcons.DarkMode,
+                        tint = statusColors.onHeaderBackground,
                         contentDescription = "Ubah tema terang atau gelap"
                     )
                 }
@@ -114,39 +117,41 @@ fun AuthScreen(
                     .widthIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Hero banner illustration
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(176.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                SoftNeumorphicCard(
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_workspace_hero),
-                        contentDescription = "Ilustrasi ruang kerja Catat Lembur",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_workspace_hero),
+                            contentDescription = "Ilustrasi ruang kerja Catat Lembur",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Catat, Setujui & Rekap Lembur Tanpa Rumit",
+                        text = "Catat, Setujui & Rekap Lembur Real-Time",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Terhubung real-time dengan Firebase Firestore untuk tim Android maupun akses Portal Web (iOS & Desktop).",
+                        text = "Semua Admin (maks. 10 per tim) dan Anggota (tanpa batas) wajib masuk menggunakan Akun Google untuk sinkronisasi instan Android & Safari iPhone/iOS.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                // Feature highlights
-                Surface(
+                SoftNeumorphicCard(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -154,18 +159,18 @@ fun AuthScreen(
                     ) {
                         AuthFeatureRow(
                             icon = AppIcons.AdminPanelSettings,
-                            title = "Multi-Admin (Hingga 10 Admin)",
-                            desc = "Approval 1 klik, alasan penolakan transparan & nama pemroses tercatat."
+                            title = "Pilihan Peran Jelas & Kuota Maks. 10 Admin",
+                            desc = "Pilih masuk sebagai Admin atau Anggota. Persetujuan anggota baru & pengajuan lembur berjalan real-time."
                         )
                         AuthFeatureRow(
-                            icon = AppIcons.CloudSync,
-                            title = "Hitung Otomatis Lintas Tengah Malam",
-                            desc = "Rekap mingguan, bulanan & tahunan tersinkronisasi real-time."
+                            icon = AppIcons.Payments,
+                            title = "Tarif Lembur Opsional (Rata & Bertingkat)",
+                            desc = "Sakelar tarif fleksibel: tarif rata per jam atau bertingkat Jam ke-1, ke-2, ke-3+."
                         )
                         AuthFeatureRow(
                             icon = AppIcons.Description,
-                            title = "Ekspor Excel (.xlsx), PDF & WhatsApp",
-                            desc = "Bagikan undangan tim atau ringkasan lembur rapi dalam sekali ketuk."
+                            title = "Laporan Lengkap & Ekspor PDF A4 / Excel (.xlsx)",
+                            desc = "Filter Hari Ini, Tanggal Spesifik, Mingguan, Bulanan & siap cetak dengan tanda tangan."
                         )
                     }
                 }
@@ -207,7 +212,7 @@ fun AuthScreen(
                         )
                     },
                     enabled = !isLoading && !isAutoChecking,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -220,7 +225,7 @@ fun AuthScreen(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(if (isAutoChecking) "Memeriksa sesi..." else "Menghubungkan Google...")
+                        Text(if (isAutoChecking) "Memeriksa sesi Google..." else "Menghubungkan Akun Google...")
                     } else {
                         Icon(
                             imageVector = AppIcons.Login,
@@ -229,14 +234,14 @@ fun AuthScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Masuk dengan Google",
+                            text = "Masuk dengan Akun Google",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
 
                 Text(
-                    text = "Data tim Anda diamankan menggunakan autentikasi Google dan aturan akses ruang kerja berbasis peran.",
+                    text = "Akses aplikasi dilindungi oleh Firebase Authentication (Google) & aturan keamanan per tim.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
