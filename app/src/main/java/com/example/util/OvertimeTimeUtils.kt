@@ -3,6 +3,7 @@ package com.example.util
 import com.example.model.OvertimeRateMode
 import com.example.model.Workspace
 import com.example.model.WorkspaceMember
+import com.google.firebase.Timestamp
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -23,7 +24,7 @@ object OvertimeTimeUtils {
     )
 
     private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    private const val WEB_PORTAL_BASE = "https://gen-lang-client-0831362450.web.app"
+    private const val WEB_PORTAL_BASE = "https://catatanlembur.vercel.app"
 
     data class DurationResult(
         val durationMinutes: Int,
@@ -366,6 +367,14 @@ object OvertimeTimeUtils {
         return "$WEB_PORTAL_BASE/?code=${joinCode.trim().uppercase(Locale.US)}"
     }
 
+    fun resolveWebPortalUrl(workspace: Workspace): String {
+        val stored = workspace.webPortalUrl?.trim()
+        if (!stored.isNullOrBlank() && stored.startsWith(WEB_PORTAL_BASE)) {
+            return stored
+        }
+        return buildWebPortalUrl(workspace.joinCode)
+    }
+
     fun sha256Hex(input: String): String {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return ""
@@ -401,5 +410,26 @@ object OvertimeTimeUtils {
     fun currentTimestampReadable(): String {
         val fmt = SimpleDateFormat("dd MMM yyyy, HH:mm", indoLocale)
         return fmt.format(Date())
+    }
+
+    fun formatTimestampIndonesian(timestamp: Timestamp?): String {
+        val date = timestamp?.toDate() ?: return ""
+        val cal = Calendar.getInstance().apply { time = date }
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val month = monthNamesShortId[cal.get(Calendar.MONTH).coerceIn(0, 11)]
+        val year = cal.get(Calendar.YEAR)
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minute = cal.get(Calendar.MINUTE)
+        return String.format(Locale.US, "%d %s %04d, %02d:%02d", day, month, year, hour, minute)
+    }
+
+    fun formatTimestampShortIndonesian(timestamp: Timestamp?): String {
+        val date = timestamp?.toDate() ?: return ""
+        val cal = Calendar.getInstance().apply { time = date }
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val month = cal.get(Calendar.MONTH) + 1
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minute = cal.get(Calendar.MINUTE)
+        return String.format(Locale.US, "%02d/%02d %02d:%02d", day, month, hour, minute)
     }
 }

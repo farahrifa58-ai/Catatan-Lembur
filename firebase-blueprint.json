@@ -148,6 +148,19 @@
           "type": "string",
           "description": "Optional display name of Admin who approved or rejected membership."
         },
+        "approvedByName": {
+          "type": "string",
+          "description": "Google account display name of Admin who processed membership."
+        },
+        "approvedByEmail": {
+          "type": "string",
+          "description": "Google account email of Admin who processed membership."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when Admin processed membership."
+        },
         "rejectionReason": {
           "type": "string",
           "description": "Optional reason when membership request is rejected."
@@ -247,6 +260,19 @@
         "reviewedByName": {
           "type": "string",
           "description": "Optional display name of the Admin who approved or rejected."
+        },
+        "approvedByName": {
+          "type": "string",
+          "description": "Google account display name of Admin who processed the entry."
+        },
+        "approvedByEmail": {
+          "type": "string",
+          "description": "Google account email of Admin who processed the entry."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when Admin processed the entry."
         },
         "rejectionReason": {
           "type": "string",

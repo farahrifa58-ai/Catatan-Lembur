@@ -56,7 +56,7 @@ async function seedWorkspaceWithOwnerAndMember(demoMode = false) {
       adminUids: [OWNER_UID, ADMIN_UID],
       memberUids: [OWNER_UID, ADMIN_UID, MEMBER_UID],
       demoMode,
-      webPortalUrl: "https://catatlembur.app/?code=LMB-84K2PQ",
+      webPortalUrl: "https://catatanlembur.vercel.app/?code=LMB-84K2PQ",
       createdAt: ts,
       updatedAt: ts,
     });
@@ -150,7 +150,7 @@ test("Owner can create workspace, invite, and primary admin member profile", asy
       adminUids: [OWNER_UID],
       memberUids: [OWNER_UID],
       demoMode: false,
-      webPortalUrl: "https://catatlembur.app/?code=LMB-NEW001",
+      webPortalUrl: "https://catatanlembur.vercel.app/?code=LMB-NEW001",
       createdAt: ts,
       updatedAt: ts,
     })
@@ -425,6 +425,9 @@ test("Member can submit, edit, and cancel PENDING overtime; locked after Admin a
       status: "APPROVED",
       reviewedByUid: ADMIN_UID,
       reviewedByName: "Budi Santoso",
+      approvedByName: "Budi Santoso",
+      approvedByEmail: "budi.santoso@gmail.com",
+      approvedAt: pastTime(1000),
       reviewedAt: pastTime(1000),
       updatedAt: pastTime(1000),
     })
@@ -499,6 +502,9 @@ test("Admin rejection requires rejectionReason and member can delete PENDING ent
         status: "REJECTED",
         reviewedByUid: ADMIN_UID,
         reviewedByName: "Budi Santoso",
+        approvedByName: "Budi Santoso",
+        approvedByEmail: "budi.santoso@gmail.com",
+        approvedAt: pastTime(1000),
         rejectionReason: "Belum ada konfirmasi tiket sprint",
         reviewedAt: pastTime(1000),
         updatedAt: pastTime(1000),
@@ -765,6 +771,9 @@ test("Pending member / candidate admin onboarding, co-admin approval, and max 10
         role: "ADMIN",
         reviewedByUid: ADMIN_UID,
         reviewedByName: "Budi Santoso",
+        approvedByName: "Budi Santoso",
+        approvedByEmail: "budi.santoso@gmail.com",
+        approvedAt: pastTime(700),
         updatedAt: pastTime(700),
       })
   );
@@ -876,6 +885,9 @@ test("Admins can configure flat & tiered overtime rates and peer-admin approval 
         status: "APPROVED",
         reviewedByUid: ADMIN_UID,
         reviewedByName: "Budi Santoso",
+        approvedByName: "Budi Santoso",
+        approvedByEmail: "budi.santoso@gmail.com",
+        approvedAt: pastTime(400),
         reviewedAt: pastTime(400),
         updatedAt: pastTime(400),
       })

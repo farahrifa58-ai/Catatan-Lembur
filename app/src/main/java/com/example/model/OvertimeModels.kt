@@ -131,6 +131,9 @@ data class WorkspaceMember(
     val membershipStatus: String = MembershipStatus.APPROVED.name,
     val reviewedByUid: String? = null,
     val reviewedByName: String? = null,
+    val approvedByName: String? = null,
+    val approvedByEmail: String? = null,
+    val approvedAt: Timestamp? = null,
     val rejectionReason: String? = null,
     val pinHash: String = "",
     val active: Boolean = true,
@@ -153,6 +156,13 @@ data class WorkspaceMember(
 
     val hasPin: Boolean
         get() = pinHash.isNotBlank()
+
+    fun effectiveReviewerName(): String? {
+        return approvedByName?.trim()?.takeIf { it.isNotBlank() }
+            ?: reviewedByName?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    fun effectiveReviewedAt(): Timestamp? = approvedAt ?: updatedAt
 
     fun effectiveHourlyRate(workspaceDefaultRate: Long): Long {
         return when {
@@ -182,6 +192,9 @@ data class OvertimeEntry(
     val status: String = OvertimeStatus.PENDING.name,
     val reviewedByUid: String? = null,
     val reviewedByName: String? = null,
+    val approvedByName: String? = null,
+    val approvedByEmail: String? = null,
+    val approvedAt: Timestamp? = null,
     val rejectionReason: String? = null,
     val reviewedAt: Timestamp? = null,
     val memberUids: List<String> = emptyList(),
@@ -193,6 +206,13 @@ data class OvertimeEntry(
 
     val parsedSubmitterRole: MemberRole
         get() = MemberRole.fromRaw(submitterRole)
+
+    fun effectiveReviewerName(): String? {
+        return approvedByName?.trim()?.takeIf { it.isNotBlank() }
+            ?: reviewedByName?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    fun effectiveReviewedAt(): Timestamp? = approvedAt ?: reviewedAt
 }
 
 data class MemberOvertimeSummary(

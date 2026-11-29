@@ -49,6 +49,18 @@ class OvertimeRepository(
             ?: throw IllegalStateException("Pengguna harus masuk dengan Google terlebih dahulu.")
     }
 
+    private fun resolveAdminIdentity(workspace: Workspace, fallbackName: String): Pair<String, String> {
+        val googleName = auth.currentUser?.displayName?.trim()?.takeIf { it.isNotBlank() }
+        val googleEmail = auth.currentUser?.email?.trim().orEmpty()
+        val cleanFallback = fallbackName.trim().takeIf { it.isNotBlank() }
+        val name = if (workspace.demoMode) {
+            cleanFallback ?: googleName ?: googleEmail.takeIf { it.isNotBlank() } ?: "Admin"
+        } else {
+            googleName ?: cleanFallback ?: googleEmail.takeIf { it.isNotBlank() } ?: "Admin"
+        }
+        return name to googleEmail
+    }
+
     // --- REAL-TIME STREAMS (aligned 1:1 with firestore.rules allow list) ---
 
     fun observeWorkspaces(userId: String): Flow<List<Workspace>> = flow {
@@ -374,6 +386,9 @@ class OvertimeRepository(
                             "active" to false,
                             "reviewedByUid" to null,
                             "reviewedByName" to null,
+                            "approvedByName" to null,
+                            "approvedByEmail" to null,
+                            "approvedAt" to null,
                             "rejectionReason" to null,
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
@@ -496,6 +511,7 @@ class OvertimeRepository(
                 }
             }
 
+            val adminIdentity = resolveAdminIdentity(workspace, adminName)
             val finalRole = if (approveAsAdmin) MemberRole.ADMIN.name else MemberRole.MEMBER.name
             wsRef.collection("members").document(targetMember.id).update(
                 mapOf(
@@ -503,7 +519,10 @@ class OvertimeRepository(
                     "active" to true,
                     "role" to finalRole,
                     "reviewedByUid" to uid,
-                    "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                    "reviewedByName" to adminIdentity.first,
+                    "approvedByName" to adminIdentity.first,
+                    "approvedByEmail" to adminIdentity.second,
+                    "approvedAt" to FieldValue.serverTimestamp(),
                     "rejectionReason" to null,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -535,6 +554,7 @@ class OvertimeRepository(
                 return Result.failure(IllegalStateException("Hanya Admin aktif yang dapat menolak permintaan bergabung."))
             }
 
+            val adminIdentity = resolveAdminIdentity(workspace, adminName)
             db.collection("workspaces").document(workspace.id)
                 .collection("members").document(targetMember.id)
                 .update(
@@ -543,7 +563,10 @@ class OvertimeRepository(
                         "active" to false,
                         "role" to MemberRole.MEMBER.name,
                         "reviewedByUid" to uid,
-                        "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                        "reviewedByName" to adminIdentity.first,
+                        "approvedByName" to adminIdentity.first,
+                        "approvedByEmail" to adminIdentity.second,
+                        "approvedAt" to FieldValue.serverTimestamp(),
                         "rejectionReason" to cleanReason,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -900,13 +923,18 @@ class OvertimeRepository(
                     IllegalStateException("Pengajuan lembur Admin harus disetujui oleh Admin lain dalam tim ini.")
                 )
             }
+            val adminIdentity = resolveAdminIdentity(workspace, adminName)
             db.collection("workspaces").document(workspace.id)
                 .collection("overtimeEntries").document(entry.id)
                 .update(
                     mapOf(
                         "status" to OvertimeStatus.APPROVED.name,
                         "reviewedByUid" to uid,
-                        "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                        "reviewedByName" to adminIdentity.first,
+                        "approvedByName" to adminIdentity.first,
+                        "approvedByEmail" to adminIdentity.second,
+                        "approvedAt" to FieldValue.serverTimestamp(),
+                        "rejectionReason" to null,
                         "reviewedAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -939,13 +967,17 @@ class OvertimeRepository(
                     IllegalStateException("Pengajuan lembur Admin harus diproses oleh Admin lain dalam tim ini.")
                 )
             }
+            val adminIdentity = resolveAdminIdentity(workspace, adminName)
             db.collection("workspaces").document(workspace.id)
                 .collection("overtimeEntries").document(entry.id)
                 .update(
                     mapOf(
                         "status" to OvertimeStatus.REJECTED.name,
                         "reviewedByUid" to uid,
-                        "reviewedByName" to adminName.trim().ifBlank { "Admin" },
+                        "reviewedByName" to adminIdentity.first,
+                        "approvedByName" to adminIdentity.first,
+                        "approvedByEmail" to adminIdentity.second,
+                        "approvedAt" to FieldValue.serverTimestamp(),
                         "rejectionReason" to cleanReason,
                         "reviewedAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
@@ -1096,6 +1128,9 @@ class OvertimeRepository(
                 if (item.status != OvertimeStatus.PENDING && item.reviewerName != null) {
                     rawMap["reviewedByUid"] = uid
                     rawMap["reviewedByName"] = item.reviewerName
+                    rawMap["approvedByName"] = item.reviewerName
+                    rawMap["approvedByEmail"] = "${item.reviewerName.lowercase(Locale.US).replace(" ", ".")}@demo.catatanlembur.id"
+                    rawMap["approvedAt"] = FieldValue.serverTimestamp()
                     rawMap["reviewedAt"] = FieldValue.serverTimestamp()
                 }
                 if (item.status == OvertimeStatus.REJECTED && item.rejectReason != null) {

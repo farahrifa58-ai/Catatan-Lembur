@@ -387,25 +387,41 @@ fun OvertimeEntryCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            // Transparency line: which admin approved/rejected
-            if (!entry.reviewedByName.isNullOrBlank()) {
+            // Transparency line: which admin approved/rejected + timestamp
+            val reviewerName = entry.effectiveReviewerName()
+            if (!reviewerName.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
-                val actionWord = if (entry.parsedStatus == OvertimeStatus.APPROVED) "Disetujui" else "Ditolak"
+                val actionWord = when (entry.parsedStatus) {
+                    OvertimeStatus.APPROVED -> "Disetujui oleh"
+                    OvertimeStatus.REJECTED -> "Ditolak oleh"
+                    OvertimeStatus.PENDING -> "Diproses oleh"
+                }
+                val reviewedTime = OvertimeTimeUtils.formatTimestampIndonesian(entry.effectiveReviewedAt())
+                val reviewerLine = if (reviewedTime.isNotBlank()) {
+                    "$actionWord: $reviewerName • $reviewedTime"
+                } else {
+                    "$actionWord: $reviewerName"
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.VerifiedUser,
-                        contentDescription = "Admin peninjau",
+                        contentDescription = "Admin penyetuju",
                         modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (entry.parsedStatus == OvertimeStatus.APPROVED) {
+                            statusColors.onApprovedContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                     Text(
-                        text = "$actionWord oleh ${entry.reviewedByName}",
+                        text = reviewerLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("entry_reviewer_${entry.id}")
                     )
                 }
             }

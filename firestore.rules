@@ -90,6 +90,9 @@ service cloud.firestore {
              (!('membershipStatus' in data) || data.membershipStatus in ['PENDING', 'APPROVED', 'REJECTED']) &&
              (!('reviewedByUid' in data) || data.reviewedByUid == null || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128)) &&
              (!('reviewedByName' in data) || data.reviewedByName == null || (data.reviewedByName is string && data.reviewedByName.size() <= 80)) &&
+             (!('approvedByName' in data) || data.approvedByName == null || (data.approvedByName is string && data.approvedByName.size() <= 80)) &&
+             (!('approvedByEmail' in data) || data.approvedByEmail == null || (data.approvedByEmail is string && data.approvedByEmail.size() <= 160)) &&
+             (!('approvedAt' in data) || data.approvedAt == null || (data.approvedAt is timestamp && data.approvedAt <= request.time)) &&
              (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 300)) &&
              data.pinHash is string && data.pinHash.size() <= 128 &&
              data.active is bool &&
@@ -118,6 +121,9 @@ service cloud.firestore {
              data.memberUids[0] is string &&
              (!('reviewedByUid' in data) || data.reviewedByUid == null || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128)) &&
              (!('reviewedByName' in data) || data.reviewedByName == null || (data.reviewedByName is string && data.reviewedByName.size() <= 80)) &&
+             (!('approvedByName' in data) || data.approvedByName == null || (data.approvedByName is string && data.approvedByName.size() <= 80)) &&
+             (!('approvedByEmail' in data) || data.approvedByEmail == null || (data.approvedByEmail is string && data.approvedByEmail.size() <= 160)) &&
+             (!('approvedAt' in data) || data.approvedAt == null || (data.approvedAt is timestamp && data.approvedAt <= request.time)) &&
              (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 300)) &&
              (!('reviewedAt' in data) || data.reviewedAt == null || (data.reviewedAt is timestamp && data.reviewedAt <= request.time)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -230,7 +236,7 @@ service cloud.firestore {
                          isValidId(workspaceId) &&
                          isValidId(memberId) &&
                          incoming().keys().hasAll(['workspaceId', 'userId', 'fullName', 'division', 'role', 'pinHash', 'active', 'memberUids', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['workspaceId', 'userId', 'fullName', 'division', 'role', 'requestedRole', 'membershipStatus', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'pinHash', 'active', 'hourlyRate', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['workspaceId', 'userId', 'fullName', 'division', 'role', 'requestedRole', 'membershipStatus', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'pinHash', 'active', 'hourlyRate', 'memberUids', 'createdAt', 'updatedAt']) &&
                          isValidWorkspaceMember(incoming()) &&
                          incoming().workspaceId == workspaceId &&
                          (request.auth.uid in incoming().memberUids) &&
@@ -255,7 +261,7 @@ service cloud.firestore {
                          incoming().createdAt == existing().createdAt && (
                            // Action 1: Primary Admin manages roles (ADMIN/MEMBER), approval status, hourlyRate, and team profile
                            (isWorkspaceOwner(workspaceId) &&
-                            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'fullName', 'division', 'active', 'hourlyRate', 'memberUids', 'membershipStatus', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'updatedAt'])) ||
+                            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'fullName', 'division', 'active', 'hourlyRate', 'memberUids', 'membershipStatus', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'updatedAt'])) ||
                            // Action 2a: Co-Admin sets per-member hourlyRate or syncs denormalized memberUids
                            (isWorkspaceAdmin(workspaceId) &&
                             incoming().diff(existing()).affectedKeys().hasOnly(['hourlyRate', 'memberUids', 'updatedAt'])) ||
@@ -265,7 +271,7 @@ service cloud.firestore {
                             incoming().membershipStatus in ['APPROVED', 'REJECTED'] &&
                             incoming().reviewedByUid == request.auth.uid &&
                             (incoming().role == 'MEMBER' || (incoming().role == 'ADMIN' && ('requestedRole' in existing()) && existing().requestedRole == 'ADMIN' && incoming().membershipStatus == 'APPROVED')) &&
-                            incoming().diff(existing()).affectedKeys().hasOnly(['membershipStatus', 'active', 'role', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'updatedAt'])) ||
+                            incoming().diff(existing()).affectedKeys().hasOnly(['membershipStatus', 'active', 'role', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'updatedAt'])) ||
                            // Action 3: Member edits own name, division, PIN hash, or own hourlyRate (role & membershipStatus immutable; can resubmit if REJECTED)
                            (existing().userId == request.auth.uid &&
                             incoming().role == existing().role &&
@@ -279,7 +285,7 @@ service cloud.firestore {
                             incoming().role == 'MEMBER' &&
                             incoming().membershipStatus == 'PENDING' &&
                             incoming().active == false &&
-                            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'division', 'pinHash', 'requestedRole', 'membershipStatus', 'active', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'updatedAt']))
+                            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'division', 'pinHash', 'requestedRole', 'membershipStatus', 'active', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'updatedAt']))
                          );
 
         allow delete: if isSignedIn() &&
@@ -304,7 +310,7 @@ service cloud.firestore {
                          isValidId(workspaceId) &&
                          isValidId(entryId) &&
                          incoming().keys().hasAll(['workspaceId', 'userId', 'memberId', 'memberName', 'memberDivision', 'dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'status', 'memberUids', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['workspaceId', 'userId', 'memberId', 'memberName', 'memberDivision', 'submitterRole', 'dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'status', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'reviewedAt', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['workspaceId', 'userId', 'memberId', 'memberName', 'memberDivision', 'submitterRole', 'dateIso', 'startTime', 'endTime', 'durationMinutes', 'overnight', 'notes', 'status', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'reviewedAt', 'memberUids', 'createdAt', 'updatedAt']) &&
                          isValidOvertimeEntry(incoming()) &&
                          incoming().workspaceId == workspaceId &&
                          incoming().userId == request.auth.uid &&
@@ -315,6 +321,9 @@ service cloud.firestore {
                            (incoming().status == 'PENDING' &&
                             !('reviewedByUid' in incoming()) &&
                             !('reviewedByName' in incoming()) &&
+                            !('approvedByName' in incoming()) &&
+                            !('approvedByEmail' in incoming()) &&
+                            !('approvedAt' in incoming()) &&
                             !('rejectionReason' in incoming()) &&
                             !('reviewedAt' in incoming())) ||
                            // Demo Seed creation by Owner in a demoMode workspace
@@ -340,11 +349,11 @@ service cloud.firestore {
                             existing().status == 'PENDING' &&
                             incoming().status in ['APPROVED', 'REJECTED'] &&
                             incoming().reviewedByUid == request.auth.uid &&
-                            ('reviewedByName' in incoming()) &&
-                            ('reviewedAt' in incoming()) &&
+                            ('reviewedByName' in incoming() || 'approvedByName' in incoming()) &&
+                            ('reviewedAt' in incoming() || 'approvedAt' in incoming()) &&
                             (incoming().status == 'APPROVED' ||
                              ('rejectionReason' in incoming() && incoming().rejectionReason is string && incoming().rejectionReason.size() >= 1)) &&
-                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewedByName', 'rejectionReason', 'reviewedAt', 'updatedAt'])) ||
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewedByName', 'approvedByName', 'approvedByEmail', 'approvedAt', 'rejectionReason', 'reviewedAt', 'updatedAt'])) ||
                            // Action 3: Workspace Admin syncs denormalized memberUids
                            (isWorkspaceAdmin(workspaceId) &&
                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))

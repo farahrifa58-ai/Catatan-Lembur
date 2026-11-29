@@ -557,7 +557,7 @@ fun MainWorkspaceRoot(
 
     // Immediate Invite Share Celebration Dialog after Creating a New Workspace
     newlyCreatedWorkspace?.let { createdWs ->
-        val url = createdWs.webPortalUrl ?: OvertimeTimeUtils.buildWebPortalUrl(createdWs.joinCode)
+        val url = OvertimeTimeUtils.resolveWebPortalUrl(createdWs)
         AlertDialog(
             onDismissRequest = { viewModel.dismissNewlyCreatedWorkspace() },
             title = { Text("Tim Berhasil Dibuat!") },

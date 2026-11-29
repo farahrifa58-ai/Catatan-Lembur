@@ -159,7 +159,7 @@ object ReportExportUtils {
                 "Durasi Jam",
                 "Jam Desimal",
                 "Status Persetujuan",
-                "Nama Admin Penyetuju"
+                "Admin Penyetuju"
             )
             if (showPay) {
                 headers.add("Rincian Tarif")
@@ -183,6 +183,14 @@ object ReportExportUtils {
                 } else 0L
                 if (isApproved) approvedPaySum += pay
 
+                val reviewerName = e.effectiveReviewerName()
+                val reviewedTime = OvertimeTimeUtils.formatTimestampIndonesian(e.effectiveReviewedAt())
+                val reviewerCell = when {
+                    reviewerName.isNullOrBlank() -> "-"
+                    reviewedTime.isNotBlank() -> "$reviewerName ($reviewedTime)"
+                    else -> reviewerName
+                }
+
                 val rangeText = "${e.startTime}–${e.endTime}" + if (e.overnight) " (+1 hr)" else ""
                 val row = mutableListOf(
                     e.dateIso,
@@ -193,7 +201,7 @@ object ReportExportUtils {
                     OvertimeTimeUtils.formatDuration(mins),
                     OvertimeTimeUtils.formatDecimalHours(mins),
                     status.label,
-                    e.reviewedByName?.takeIf { it.isNotBlank() } ?: "-"
+                    reviewerCell
                 )
                 if (showPay) {
                     row.add(
@@ -508,7 +516,11 @@ object ReportExportUtils {
                 OvertimeStatus.PENDING -> "Menunggu"
                 OvertimeStatus.REJECTED -> "Ditolak"
             }
-            val reviewer = e.reviewedByName?.takeIf { it.isNotBlank() }?.take(14) ?: "-"
+            val reviewerName = e.effectiveReviewerName()
+            val reviewer = reviewerName?.take(14) ?: "-"
+            val reviewedTimeShort = if (!reviewerName.isNullOrBlank()) {
+                OvertimeTimeUtils.formatTimestampShortIndonesian(e.effectiveReviewedAt())
+            } else ""
             val isApproved = e.parsedStatus == OvertimeStatus.APPROVED
             if (isApproved) detailApprovedMins += mins
 
@@ -528,6 +540,9 @@ object ReportExportUtils {
                 canvas.drawText(OvertimeTimeUtils.formatDurationCompact(mins), margin + 242f, y + 11f, bodyPaint)
                 canvas.drawText(statusShort, margin + 286f, y + 11f, bodyPaint)
                 canvas.drawText(reviewer, margin + 340f, y + 11f, bodyPaint)
+                if (reviewedTimeShort.isNotBlank()) {
+                    canvas.drawText(reviewedTimeShort, margin + 340f, y + 21f, mutedPaint)
+                }
                 canvas.drawText(
                     if (isApproved && pay > 0L) OvertimeTimeUtils.formatRupiah(pay) else "-",
                     margin + 414f,
@@ -537,14 +552,17 @@ object ReportExportUtils {
                 canvas.drawText(breakdown, margin + 414f, y + 21f, mutedPaint)
                 canvas.drawText(e.notes.replace("\n", " ").take(45), margin + 56f, y + 21f, mutedPaint)
             } else {
-                canvas.drawText(e.dateIso, margin + 4f, y + 12f, bodyPaint)
-                canvas.drawText(e.memberName.take(16), margin + 62f, y + 12f, bodyPaint)
-                canvas.drawText(roleLabel, margin + 150f, y + 12f, bodyPaint)
-                canvas.drawText(timeRange, margin + 206f, y + 12f, bodyPaint)
-                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(mins), margin + 276f, y + 12f, bodyPaint)
-                canvas.drawText(statusShort, margin + 324f, y + 12f, bodyPaint)
-                canvas.drawText(reviewer, margin + 382f, y + 12f, bodyPaint)
-                canvas.drawText(e.notes.replace("\n", " ").take(18), margin + 462f, y + 12f, bodyPaint)
+                canvas.drawText(e.dateIso, margin + 4f, y + 11f, bodyPaint)
+                canvas.drawText(e.memberName.take(16), margin + 62f, y + 11f, bodyPaint)
+                canvas.drawText(roleLabel, margin + 150f, y + 11f, bodyPaint)
+                canvas.drawText(timeRange, margin + 206f, y + 11f, bodyPaint)
+                canvas.drawText(OvertimeTimeUtils.formatDurationCompact(mins), margin + 276f, y + 11f, bodyPaint)
+                canvas.drawText(statusShort, margin + 324f, y + 11f, bodyPaint)
+                canvas.drawText(reviewer, margin + 382f, y + 11f, bodyPaint)
+                if (reviewedTimeShort.isNotBlank()) {
+                    canvas.drawText(reviewedTimeShort, margin + 382f, y + 21f, mutedPaint)
+                }
+                canvas.drawText(e.notes.replace("\n", " ").take(18), margin + 462f, y + 11f, bodyPaint)
             }
             y += rowH
             canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
@@ -670,6 +688,13 @@ object ReportExportUtils {
                     )
                     val roleTag = resolveRoleLabel(e, membersById)
                     appendLine("  ${e.memberName} ($roleTag) — ${e.notes}")
+                    val reviewerName = e.effectiveReviewerName()
+                    if (!reviewerName.isNullOrBlank()) {
+                        val verb = if (e.parsedStatus == OvertimeStatus.REJECTED) "Ditolak oleh" else "Disetujui oleh"
+                        val timeText = OvertimeTimeUtils.formatTimestampIndonesian(e.effectiveReviewedAt())
+                        val timeSuffix = if (timeText.isNotBlank()) " • $timeText" else ""
+                        appendLine("  $verb: $reviewerName$timeSuffix")
+                    }
                 }
                 if (entries.size > 25) {
                     appendLine("... dan ${entries.size - 25} catatan lainnya.")

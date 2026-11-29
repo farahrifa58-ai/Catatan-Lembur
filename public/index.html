@@ -75,14 +75,14 @@
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
     .hidden { display: none !important; }
 
-    /* Top Royal Indigo Header */
+    /* Top Royal Indigo Header (Compact 2-Row Mobile-First) */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
       background: linear-gradient(125deg, #1E3A8A, #2563EB);
       color: #FFFFFF;
-      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
       border-bottom: 1px solid rgba(255,255,255,0.16);
       box-shadow: 0 6px 20px rgba(30, 58, 138, 0.22);
     }
@@ -90,35 +90,69 @@
       max-width: 980px;
       margin: 0 auto;
       display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .topbar-row {
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
+      min-width: 0;
     }
-    .topbar-title { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
-    .topbar-sub { font-size: 0.78rem; color: #DBEAFE; margin: 2px 0 0; }
-    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .topbar-title {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-sub {
+      font-size: 0.75rem;
+      color: #DBEAFE;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
     .icon-btn {
-      min-width: 40px;
-      min-height: 40px;
+      min-height: 36px;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.24);
+      background: rgba(255,255,255,0.14);
       color: #FFFFFF;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
-      padding: 6px 10px;
+      padding: 5px 9px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    @media (max-width: 390px) {
+      .topbar-title { font-size: 0.92rem; }
+      .topbar-actions { gap: 4px; }
+      .icon-btn { padding: 5px 7px; font-size: 0.71rem; min-height: 34px; }
     }
     .icon-btn:active { transform: scale(0.97); }
 
     .container {
       max-width: 980px;
       margin: 0 auto;
-      padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+      padding: 14px 14px calc(96px + env(safe-area-inset-bottom));
     }
 
     /* Soft Neumorphism Cards */
@@ -234,27 +268,46 @@
     .row { display: flex; align-items: center; gap: 10px; }
     .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .row-wrap { flex-wrap: wrap; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 640px) {
       .grid-2 { grid-template-columns: 1fr; }
       .grid-3 { grid-template-columns: 1fr; }
     }
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 
     /* Chips */
-    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chips-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
     .chip {
-      min-height: 38px;
-      padding: 7px 13px;
+      min-height: 40px;
+      padding: 7px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-muted);
       font-weight: 600;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       white-space: nowrap;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .chips-grid-2 .chip {
+      width: 100%;
+      white-space: normal;
+      line-height: 1.25;
+      padding: 8px 10px;
+    }
+    .chips-grid-2 .chip-span-2 {
+      grid-column: 1 / -1;
     }
     .chip.active {
       background: var(--primary-soft);
@@ -444,15 +497,15 @@
     <!-- Top Header -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div>
+        <div class="topbar-row">
           <h1 class="topbar-title" id="header-title">Catat Lembur</h1>
-          <p class="topbar-sub" id="header-sub">Portal Web Real-Time • Terhubung iOS & Android</p>
+          <div class="topbar-actions">
+            <button class="icon-btn" id="btn-toggle-theme" title="Ubah Tema Terang / Gelap">🌓 Tema</button>
+            <button class="icon-btn hidden" id="btn-switch-ws">⇄ Ganti Tim</button>
+            <button class="icon-btn hidden" id="btn-signout">Keluar</button>
+          </div>
         </div>
-        <div class="topbar-actions">
-          <button class="icon-btn" id="btn-toggle-theme" title="Ubah Tema Terang / Gelap">🌓 Tema</button>
-          <button class="icon-btn hidden" id="btn-switch-ws">⇄ Ganti Tim</button>
-          <button class="icon-btn hidden" id="btn-signout">Keluar</button>
-        </div>
+        <p class="topbar-sub" id="header-sub">Portal Web Real-Time • Terhubung iOS & Android</p>
       </div>
     </header>
 
@@ -507,7 +560,7 @@
       appId: "1:492187046073:android:ad0544194693faff668b68"
     };
     const DATABASE_ID = "ai-studio-android-catatanl-1e1fbdbf-7435-42d0-99df-98c42453f136";
-    const WEB_PORTAL_BASE = "https://gen-lang-client-0831362450.web.app";
+    const WEB_PORTAL_BASE = "https://catatanlembur.vercel.app";
 
     const app = initializeApp(FIREBASE_CONFIG);
     const auth = getAuth(app);
@@ -647,6 +700,54 @@
 
     function isAdminRole(role) {
       return role === "PRIMARY_ADMIN" || role === "ADMIN";
+    }
+
+    function resolveWebPortalUrl(ws) {
+      const code = (ws?.joinCode || "").trim().toUpperCase();
+      const stored = (ws?.webPortalUrl || "").trim();
+      if (stored && stored.startsWith(WEB_PORTAL_BASE)) return stored;
+      return `${WEB_PORTAL_BASE}/?code=${code}`;
+    }
+
+    function resolveAdminGoogleIdentity(me) {
+      const googleName = (state.user?.displayName || "").trim();
+      const googleEmail = (state.user?.email || "").trim();
+      const fallbackName = (me?.fullName || "").trim();
+      const name = googleName || fallbackName || googleEmail || "Admin";
+      return { name, email: googleEmail };
+    }
+
+    function formatTimestampId(ts) {
+      if (!ts) return "";
+      let d = null;
+      if (typeof ts.toDate === "function") {
+        d = ts.toDate();
+      } else if (typeof ts.seconds === "number") {
+        d = new Date(ts.seconds * 1000);
+      } else if (ts instanceof Date) {
+        d = ts;
+      }
+      if (!d || Number.isNaN(d.getTime())) return "";
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
+    }
+
+    function resolveReviewerName(docData) {
+      return (docData?.approvedByName || docData?.reviewedByName || "").trim();
+    }
+
+    function resolveReviewedAt(docData) {
+      return docData?.approvedAt || docData?.reviewedAt || null;
+    }
+
+    function formatReviewerLabel(entry) {
+      const name = resolveReviewerName(entry);
+      if (!name) return "";
+      const verb = entry.status === "REJECTED" ? "Ditolak oleh" : "Disetujui oleh";
+      const timeText = formatTimestampId(resolveReviewedAt(entry));
+      return timeText ? `${verb}: ${name} • ${timeText}` : `${verb}: ${name}`;
     }
 
     function calculateEntryPay(mins, ws, member) {
@@ -1045,6 +1146,9 @@
             active: false,
             reviewedByUid: null,
             reviewedByName: null,
+            approvedByName: null,
+            approvedByEmail: null,
+            approvedAt: null,
             rejectionReason: null,
             updatedAt: serverTimestamp()
           });
@@ -1293,7 +1397,7 @@
           </div>
         </div>
 
-        <div class="kpi-grid" style="margin-bottom:12px;">
+        <div class="kpi-grid">
           <div class="card card-soft-primary" style="margin:0;">
             <div style="font-size:0.76rem; font-weight:700;">Disetujui Minggu Ini</div>
             <div class="mono" style="font-size:1.35rem; font-weight:800; margin:6px 0;">${formatDuration(weekMins)}</div>
@@ -1323,7 +1427,7 @@
           <button class="btn btn-wa" id="btn-share-my-wa">Kirim Ringkasan Bulan Ini ke WA</button>
         </div>
 
-        <div class="chips">
+        <div class="chips-grid-2">
           ${["ALL", "PENDING", "APPROVED", "REJECTED"].map(st => `
             <button class="chip ${state.dashboardStatusFilter === st ? "active" : ""}" data-st="${st}">
               ${st === "ALL" ? `Semua (${mine.length})` : `${statusLabel(st)} (${mine.filter(e => e.status === st).length})`}
@@ -1430,16 +1534,20 @@
                   await updateDoc(doc(db, "workspaceInvites", ws.joinCode), { adminCount: nextAdmins.length });
                 }
               }
+              const adminIdentity = resolveAdminGoogleIdentity(me);
               await updateDoc(doc(db, "workspaces", ws.id, "members", cand.id), {
                 membershipStatus: "APPROVED",
                 active: true,
                 role: asAdmin ? "ADMIN" : "MEMBER",
                 reviewedByUid: me.userId,
-                reviewedByName: me.fullName,
+                reviewedByName: adminIdentity.name,
+                approvedByName: adminIdentity.name,
+                approvedByEmail: adminIdentity.email,
+                approvedAt: serverTimestamp(),
                 rejectionReason: null,
                 updatedAt: serverTimestamp()
               });
-              showToast(`${cand.fullName} disetujui.`);
+              showToast(`${cand.fullName} disetujui oleh ${adminIdentity.name}.`);
             } catch (err) {
               showToast("Gagal menyetujui: " + err.message);
             }
@@ -1451,12 +1559,16 @@
             const cand = pendingMembers.find(x => x.id === btn.dataset.mid);
             if (!cand) return;
             openReasonModal(`Tolak Pendaftaran ${cand.fullName}`, async (reason) => {
+              const adminIdentity = resolveAdminGoogleIdentity(me);
               await updateDoc(doc(db, "workspaces", ws.id, "members", cand.id), {
                 membershipStatus: "REJECTED",
                 active: false,
                 role: "MEMBER",
                 reviewedByUid: me.userId,
-                reviewedByName: me.fullName,
+                reviewedByName: adminIdentity.name,
+                approvedByName: adminIdentity.name,
+                approvedByEmail: adminIdentity.email,
+                approvedAt: serverTimestamp(),
                 rejectionReason: reason,
                 updatedAt: serverTimestamp()
               });
@@ -1519,8 +1631,8 @@
       main.innerHTML = `
         <div class="card">
           <h2 style="margin:0 0 10px; font-size:1.12rem;">${amAdmin ? "Laporan Lengkap & Ekspor Tim" : "Laporan & Ekspor Pribadi"}</h2>
-          <div class="chips">
-            ${periodTabs.map(p => `<button class="chip ${state.recapPeriod === p.id ? "active" : ""}" data-period="${p.id}">${p.label}</button>`).join("")}
+          <div class="chips-grid-2">
+            ${periodTabs.map(p => `<button class="chip ${p.id === "ALL_TIME" ? "chip-span-2" : ""} ${state.recapPeriod === p.id ? "active" : ""}" data-period="${p.id}">${p.label}</button>`).join("")}
           </div>
 
           <div class="grid-2" style="margin-bottom:12px;">
@@ -1590,7 +1702,7 @@
                     <th>Jam</th>
                     <th>Durasi</th>
                     <th>Status</th>
-                    <th>Penyetuju</th>
+                    <th>Admin Penyetuju</th>
                     ${ws.rateEnabled ? `<th>Rincian Tarif & Upah</th>` : ""}
                   </tr>
                 </thead>
@@ -1600,6 +1712,8 @@
                     const mins = Number(e.durationMinutes || 0);
                     const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
                     const brk = e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : "-";
+                    const revName = resolveReviewerName(e);
+                    const revTime = formatTimestampId(resolveReviewedAt(e));
                     return `
                       <tr>
                         <td class="mono">${esc(e.dateIso)}</td>
@@ -1608,7 +1722,7 @@
                         <td class="mono">${esc(e.startTime)}–${esc(e.endTime)}${e.overnight ? "*" : ""}</td>
                         <td class="mono">${formatDuration(mins)}</td>
                         <td><span class="badge ${e.status === "APPROVED" ? "badge-approved" : e.status === "REJECTED" ? "badge-rejected" : "badge-pending"}">${statusLabel(e.status)}</span></td>
-                        <td>${esc(e.reviewedByName || "-")}</td>
+                        <td>${revName ? `<strong>${esc(revName)}</strong>${revTime ? `<br><span style="font-size:0.72rem; color:var(--text-muted);">${esc(revTime)}</span>` : ""}` : "-"}</td>
                         ${ws.rateEnabled ? `<td class="mono">${pay > 0 ? `<strong>${formatRupiah(pay)}</strong><br><span style="font-size:0.72rem; color:var(--text-muted);">${esc(brk)}</span>` : "-"}</td>` : ""}
                       </tr>
                     `;
@@ -1649,7 +1763,7 @@
       const amPrimary = me.role === "PRIMARY_ADMIN" && ws.ownerUid === me.userId;
       const approvedMembers = state.members.filter(m => (m.membershipStatus || "APPROVED") === "APPROVED");
       const adminCount = approvedMembers.filter(m => isAdminRole(m.role)).length;
-      const portalUrl = ws.webPortalUrl || `${WEB_PORTAL_BASE}/?code=${ws.joinCode}`;
+      const portalUrl = resolveWebPortalUrl(ws);
 
       main.innerHTML = `
         <div class="card">
@@ -1833,7 +1947,10 @@
 
           ${ws.rateEnabled && breakdown !== "-" ? `<div class="mono" style="font-size:0.74rem; color:var(--primary); margin-bottom:6px;">Rincian Tarif: ${esc(breakdown)}</div>` : ""}
           <p style="margin:0 0 8px; font-size:0.9rem;">${esc(entry.notes)}</p>
-          ${entry.reviewedByName ? `<div style="font-size:0.78rem; color:var(--text-muted);">Diproses oleh ${esc(entry.reviewedByName)}</div>` : ""}
+          ${(() => {
+            const revLine = formatReviewerLabel(entry);
+            return revLine ? `<div style="font-size:0.78rem; color:var(--text-muted); font-weight:600; margin-top:4px;">✓ ${esc(revLine)}</div>` : "";
+          })()}
           ${entry.status === "REJECTED" && entry.rejectionReason ? `<div class="card card-rejected" style="padding:8px 10px; font-size:0.8rem; margin-top:8px;">Catatan Admin: ${esc(entry.rejectionReason)}</div>` : ""}
           ${blockedSelfReview ? `<div class="card card-pending" style="padding:8px 10px; font-size:0.78rem; margin-top:8px;">Pengajuan lembur Admin harus disetujui oleh Admin lain dalam tim ini (${adminCount} Admin aktif).</div>` : ""}
 
@@ -1869,29 +1986,37 @@
       });
       container.querySelectorAll(".btn-approve-entry").forEach(btn => {
         btn.addEventListener("click", async () => {
+          const adminIdentity = resolveAdminGoogleIdentity(me);
           await updateDoc(doc(db, "workspaces", ws.id, "overtimeEntries", btn.dataset.eid), {
             status: "APPROVED",
             reviewedByUid: me.userId,
-            reviewedByName: me.fullName,
+            reviewedByName: adminIdentity.name,
+            approvedByName: adminIdentity.name,
+            approvedByEmail: adminIdentity.email,
+            approvedAt: serverTimestamp(),
             rejectionReason: null,
             reviewedAt: serverTimestamp(),
             updatedAt: serverTimestamp()
           });
-          showToast(`Lembur disetujui oleh ${me.fullName}.`);
+          showToast(`Lembur disetujui oleh ${adminIdentity.name}.`);
         });
       });
       container.querySelectorAll(".btn-reject-entry").forEach(btn => {
         btn.addEventListener("click", () => {
           openReasonModal("Tolak Pengajuan Lembur", async (reason) => {
+            const adminIdentity = resolveAdminGoogleIdentity(me);
             await updateDoc(doc(db, "workspaces", ws.id, "overtimeEntries", btn.dataset.eid), {
               status: "REJECTED",
               reviewedByUid: me.userId,
-              reviewedByName: me.fullName,
+              reviewedByName: adminIdentity.name,
+              approvedByName: adminIdentity.name,
+              approvedByEmail: adminIdentity.email,
+              approvedAt: serverTimestamp(),
               rejectionReason: reason,
               reviewedAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             });
-            showToast("Pengajuan lembur ditolak.");
+            showToast(`Pengajuan lembur ditolak oleh ${adminIdentity.name}.`);
           });
         });
       });
@@ -2098,6 +2223,8 @@
           const pay = (ws.rateEnabled && e.status === "APPROVED") ? calculateEntryPay(mins, ws, m) : 0;
           lines.push(`• ${formatDateId(e.dateIso)} | ${e.startTime}–${e.endTime}${e.overnight ? " (+1 hari)" : ""} (${formatDuration(mins)}${pay > 0 ? " • " + formatRupiah(pay) : ""}) [${statusLabel(e.status)}]`);
           lines.push(`  ${e.memberName} (${roleLabel(e.submitterRole || m?.role)}) — ${e.notes}`);
+          const revLine = formatReviewerLabel(e);
+          if (revLine) lines.push(`  ${revLine}`);
         });
       }
       lines.push("--------------------------------");
@@ -2175,6 +2302,8 @@
               const mins = Number(e.durationMinutes || 0);
               const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
               const brk = e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : e.notes;
+              const revName = resolveReviewerName(e);
+              const revTime = formatTimestampId(resolveReviewedAt(e));
               return `
                 <tr>
                   <td>${esc(e.dateIso)}</td>
@@ -2183,7 +2312,7 @@
                   <td>${esc(e.startTime)}–${esc(e.endTime)}${e.overnight ? "*" : ""}</td>
                   <td>${formatDuration(mins)}</td>
                   <td>${statusLabel(e.status)}</td>
-                  <td>${esc(e.reviewedByName || "-")}</td>
+                  <td>${revName ? `${esc(revName)}${revTime ? `<br><span style="font-size:7pt; color:#64748B;">${esc(revTime)}</span>` : ""}` : "-"}</td>
                   ${showPay ? `<td><strong>${pay > 0 ? formatRupiah(pay) : "-"}</strong><br>${esc(brk)}</td>` : `<td>${esc(e.notes)}</td>`}
                 </tr>
               `;
@@ -2241,15 +2370,18 @@
       const s2 = [
         [`RINCIAN CATATAN LEMBUR - ${ws.name} (${periodLabel})`],
         [],
-        ["Tanggal", "Nama Anggota", "Peran", "Jam Mulai–Selesai", "Durasi", "Jam Desimal", "Status Persetujuan", "Nama Admin Penyetuju", ...(showPay ? ["Rincian Tarif", "Total Upah Lembur (Rp)"] : []), "Keterangan Tugas"],
+        ["Tanggal", "Nama Anggota", "Peran", "Jam Mulai–Selesai", "Durasi", "Jam Desimal", "Status Persetujuan", "Admin Penyetuju", ...(showPay ? ["Rincian Tarif", "Total Upah Lembur (Rp)"] : []), "Keterangan Tugas"],
         ...entries.map(e => {
           const m = membersMap[e.memberId];
           const mins = Number(e.durationMinutes || 0);
           const pay = e.status === "APPROVED" ? calculateEntryPay(mins, ws, m) : 0;
+          const revName = resolveReviewerName(e);
+          const revTime = formatTimestampId(resolveReviewedAt(e));
+          const revCell = revName ? (revTime ? `${revName} (${revTime})` : revName) : "-";
           return [
             e.dateIso, e.memberName, roleLabel(e.submitterRole || m?.role),
             `${e.startTime}–${e.endTime}${e.overnight ? " (+1 hr)" : ""}`,
-            formatDuration(mins), formatDecimalHours(mins), statusLabel(e.status), e.reviewedByName || "-",
+            formatDuration(mins), formatDecimalHours(mins), statusLabel(e.status), revCell,
             ...(showPay ? [e.status === "APPROVED" ? describeRateBreakdown(mins, ws, m) : "-", pay > 0 ? formatRupiah(pay) : "-"] : []),
             e.notes
           ];

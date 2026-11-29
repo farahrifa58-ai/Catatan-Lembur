@@ -97,8 +97,7 @@ fun TeamSettingsScreen(
     val isPrimaryAdmin = activeMember.parsedRole == MemberRole.PRIMARY_ADMIN &&
         workspace.ownerUid == activeMember.userId
     val adminCount = members.count { it.parsedRole.isAdminRole }
-    val portalUrl = workspace.webPortalUrl?.takeIf { it.isNotBlank() }
-        ?: OvertimeTimeUtils.buildWebPortalUrl(workspace.joinCode)
+    val portalUrl = OvertimeTimeUtils.resolveWebPortalUrl(workspace)
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
