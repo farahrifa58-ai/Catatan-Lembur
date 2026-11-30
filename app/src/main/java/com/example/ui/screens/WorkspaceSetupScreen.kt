@@ -139,6 +139,7 @@ fun WorkspaceSetupScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -400,7 +401,7 @@ fun WorkspaceSetupScreen(
                 // Option 3: Instant Demo Mode Seed (1 Team, 5 Admins, 5 Members, 12 Entries)
                 SoftNeumorphicCard(
                     shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                     borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
                     modifier = Modifier.fillMaxWidth()
                 ) {

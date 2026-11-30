@@ -1,5 +1,7 @@
 package com.example
 
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +23,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +61,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CatatLemburApp() {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val preferencesRepository = remember(context) {
         PreferencesRepository(context.applicationContext)
@@ -85,6 +91,13 @@ private fun CatatLemburApp() {
     )
 
     CatatLemburTheme(darkTheme = isDarkTheme) {
+        val bgArgb = MaterialTheme.colorScheme.background.toArgb()
+        SideEffect {
+            val activity = context as? Activity
+            activity?.window?.setBackgroundDrawable(ColorDrawable(bgArgb))
+            view.rootView.setBackgroundColor(bgArgb)
+        }
+
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

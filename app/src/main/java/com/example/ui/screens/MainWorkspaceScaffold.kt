@@ -33,7 +33,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -357,22 +358,28 @@ fun MainWorkspaceRoot(
                         },
                         floatingActionButton = {
                             if (effectiveTab == WorkspaceTab.DASHBOARD) {
-                                ExtendedFloatingActionButton(
+                                FloatingActionButton(
                                     onClick = {
                                         editingEntry = null
                                         showOvertimeDialog = true
                                     },
-                                    icon = {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Add,
-                                            contentDescription = "Catat lembur baru"
-                                        )
-                                    },
-                                    text = { Text("Catat Lembur") },
+                                    shape = RoundedCornerShape(14.dp),
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.testTag("fab_log_overtime")
-                                )
+                                    elevation = FloatingActionButtonDefaults.elevation(
+                                        defaultElevation = 8.dp,
+                                        pressedElevation = 12.dp
+                                    ),
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .testTag("fab_log_overtime")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = "Catat lembur baru",
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
                     ) { innerPadding ->

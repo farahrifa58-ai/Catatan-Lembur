@@ -109,6 +109,7 @@ fun AuthScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             contentAlignment = Alignment.TopCenter
         ) {

@@ -4,7 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,10 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
@@ -56,6 +56,7 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalStatusColors
 import com.example.util.OvertimeTimeUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdminApprovalScreen(
     workspace: Workspace,
@@ -90,110 +91,101 @@ fun AdminApprovalScreen(
     val adminQuotaFull = adminCount >= 10
     val showPay = workspace.rateEnabled && showPayEstimate
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.background)
-            .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.background)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Real-Time Approval Queue Summary Header
-        item {
-            SoftNeumorphicCard(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+        SoftNeumorphicCard(
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Persetujuan Real-Time",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Admin Aktif: $activeAdminName • Kuota Admin $adminCount/10",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = statusColors.pendingContainer,
+                    contentColor = statusColors.onPendingContainer,
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Persetujuan Real-Time",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Admin Aktif: $activeAdminName • Kuota Admin $adminCount/10",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        color = statusColors.pendingContainer,
-                        contentColor = statusColors.onPendingContainer,
-                        shape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = totalPending.toString(),
-                                fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                text = "Antrean",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
+                        Text(
+                            text = totalPending.toString(),
+                            fontFamily = JetBrainsMono,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = "Antrean",
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
             }
         }
 
         // Queue Filter Chips (Overtime Pending / New Members / Processed)
-        item {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        label = { Text("Lembur (${pendingEntries.size})") },
-                        modifier = Modifier.testTag("filter_approvals_pending")
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        label = { Text("Anggota Baru (${pendingMembers.size})") },
-                        modifier = Modifier.testTag("filter_approvals_members")
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        label = { Text("Riwayat (${processedEntries.size})") },
-                        modifier = Modifier.testTag("filter_approvals_processed")
-                    )
-                }
-            }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            FilterChip(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                label = { Text("Lembur (${pendingEntries.size})") },
+                modifier = Modifier.testTag("filter_approvals_pending")
+            )
+            FilterChip(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                label = { Text("Anggota Baru (${pendingMembers.size})") },
+                modifier = Modifier.testTag("filter_approvals_members")
+            )
+            FilterChip(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                label = { Text("Riwayat (${processedEntries.size})") },
+                modifier = Modifier.testTag("filter_approvals_processed")
+            )
         }
 
         when (selectedTab) {
             0 -> {
                 if (pendingEntries.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            title = "Antrean Lembur Kosong",
-                            subtitle = if (pendingMembers.isNotEmpty()) {
-                                "Ada ${pendingMembers.size} pendaftar anggota/calon admin baru yang menunggu persetujuan pada tab Anggota Baru."
-                            } else {
-                                "Semua pengajuan lembur anggota dan admin telah diproses secara real-time."
-                            }
-                        )
-                    }
+                    EmptyStateCard(
+                        title = "Antrean Lembur Kosong",
+                        subtitle = if (pendingMembers.isNotEmpty()) {
+                            "Ada ${pendingMembers.size} pendaftar anggota/calon admin baru yang menunggu persetujuan pada tab Anggota Baru."
+                        } else {
+                            "Semua pengajuan lembur anggota dan admin telah diproses secara real-time."
+                        }
+                    )
                 } else {
-                    items(pendingEntries, key = { it.id }) { entry ->
+                    pendingEntries.forEach { entry ->
                         val isOwnEntry = entry.userId == activeAdminUid
                         val requiresPeerAdmin = isOwnEntry && adminCount > 1 && !workspace.demoMode
                         val canReview = !isBusy && !requiresPeerAdmin
@@ -227,14 +219,12 @@ fun AdminApprovalScreen(
 
             1 -> {
                 if (pendingMembers.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            title = "Tidak Ada Pendaftar Baru",
-                            subtitle = "Setiap anggota atau calon Admin baru yang mendaftar ke tim akan langsung muncul real-time di sini."
-                        )
-                    }
+                    EmptyStateCard(
+                        title = "Tidak Ada Pendaftar Baru",
+                        subtitle = "Setiap anggota atau calon Admin baru yang mendaftar ke tim akan langsung muncul real-time di sini."
+                    )
                 } else {
-                    items(pendingMembers, key = { "pm_${it.id}" }) { candidate ->
+                    pendingMembers.forEach { candidate ->
                         PendingMemberApprovalCard(
                             candidate = candidate,
                             adminCount = adminCount,
@@ -254,14 +244,12 @@ fun AdminApprovalScreen(
 
             2 -> {
                 if (processedEntries.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            title = "Belum Ada Riwayat Persetujuan",
-                            subtitle = "Pengajuan lembur yang disetujui atau ditolak oleh Admin tim akan tampil transparan di sini."
-                        )
-                    }
+                    EmptyStateCard(
+                        title = "Belum Ada Riwayat Persetujuan",
+                        subtitle = "Pengajuan lembur yang disetujui atau ditolak oleh Admin tim akan tampil transparan di sini."
+                    )
                 } else {
-                    items(processedEntries, key = { "proc_${it.id}" }) { entry ->
+                    processedEntries.forEach { entry ->
                         val member = membersById[entry.memberId]
                         val estimatedPay = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
                             OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,9 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Share
@@ -37,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,7 +69,7 @@ import com.example.util.OvertimeTimeUtils
 import com.example.util.ReportExportUtils
 import com.example.viewmodel.RecapFilterState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecapExportScreen(
     workspace: Workspace,
@@ -105,130 +108,85 @@ fun RecapExportScreen(
         else allMembers.firstOrNull { it.id == filterState.selectedMemberId }?.fullName ?: "Anggota Dipilih"
     }
 
-    LazyColumn(
+    val scrollState = rememberScrollState()
+    val bg = MaterialTheme.colorScheme.background
+
+    Column(
         modifier = Modifier
-            .background(MaterialTheme.colorScheme.background)
-            .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .background(bg)
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .background(bg)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Period Filter Chips (2x2 Grid: Hari Ini, Pilih Tanggal, Mingguan, Bulanan + Semua Waktu)
-        item {
-            val selectPeriodAction: (RecapPeriod) -> Unit = { period ->
-                onSelectPeriod(period)
-                when (period) {
-                    RecapPeriod.SPECIFIC_DATE -> showDatePicker = true
-                    RecapPeriod.CUSTOM_MONTH -> monthDropdownExpanded = true
-                    else -> Unit
+        // Compact FlowRow Period Filter Chips
+        val selectPeriodAction: (RecapPeriod) -> Unit = { period ->
+            onSelectPeriod(period)
+            when (period) {
+                RecapPeriod.SPECIFIC_DATE -> showDatePicker = true
+                RecapPeriod.CUSTOM_MONTH -> monthDropdownExpanded = true
+                else -> Unit
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = if (isAdmin) "Laporan Lembur Tim & Ekspor" else "Laporan & Ekspor Pribadi",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                RecapPeriod.entries.forEach { period ->
+                    FilterChip(
+                        selected = filterState.period == period,
+                        onClick = { selectPeriodAction(period) },
+                        label = {
+                            Text(
+                                text = period.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("recap_period_${period.name.lowercase()}")
+                    )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = if (isAdmin) "Laporan Lembur Tim & Ekspor" else "Laporan & Ekspor Pribadi",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(RecapPeriod.TODAY, RecapPeriod.SPECIFIC_DATE).forEach { period ->
-                            FilterChip(
-                                selected = filterState.period == period,
-                                onClick = { selectPeriodAction(period) },
-                                label = {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = period.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("recap_period_${period.name.lowercase()}")
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(RecapPeriod.THIS_WEEK, RecapPeriod.CUSTOM_MONTH).forEach { period ->
-                            FilterChip(
-                                selected = filterState.period == period,
-                                onClick = { selectPeriodAction(period) },
-                                label = {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = period.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("recap_period_${period.name.lowercase()}")
-                            )
-                        }
-                    }
-
-                    FilterChip(
-                        selected = filterState.period == RecapPeriod.ALL_TIME,
-                        onClick = { selectPeriodAction(RecapPeriod.ALL_TIME) },
-                        label = {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = RecapPeriod.ALL_TIME.label,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("recap_period_${RecapPeriod.ALL_TIME.name.lowercase()}")
-                    )
-                }
-
-                // Contextual Sub-Selector (Date / Week / Month) & Member Filter
+            // Contextual Sub-Selector (Date / Week / Month) & Member Filter
+            if (isAdmin || filterState.period == RecapPeriod.SPECIFIC_DATE ||
+                filterState.period == RecapPeriod.THIS_WEEK || filterState.period == RecapPeriod.CUSTOM_MONTH
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     when (filterState.period) {
                         RecapPeriod.SPECIFIC_DATE -> {
                             OutlinedButton(
                                 onClick = { showDatePicker = true },
                                 shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .height(42.dp)
                                     .testTag("select_specific_date_button")
                             ) {
                                 Icon(
                                     imageVector = AppIcons.CalendarToday,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = OvertimeTimeUtils.formatDateIndonesian(filterState.selectedDateIso),
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -238,19 +196,22 @@ fun RecapExportScreen(
                                 OutlinedButton(
                                     onClick = { weekDropdownExpanded = true },
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .height(42.dp)
                                         .testTag("select_week_offset_button")
                                 ) {
                                     Icon(
                                         imageVector = AppIcons.CalendarToday,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = OvertimeTimeUtils.formatWeekSelectionLabel(filterState.selectedWeekOffset),
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
                                 }
@@ -276,19 +237,22 @@ fun RecapExportScreen(
                                 OutlinedButton(
                                     onClick = { monthDropdownExpanded = true },
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .height(42.dp)
                                         .testTag("select_custom_month_button")
                                 ) {
                                     Icon(
                                         imageVector = AppIcons.CalendarMonth,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = OvertimeTimeUtils.formatYearMonthIndonesian(filterState.selectedYearMonth),
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
                                 }
@@ -317,17 +281,23 @@ fun RecapExportScreen(
                             OutlinedButton(
                                 onClick = { memberDropdownExpanded = true },
                                 shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(42.dp)
                                     .testTag("select_member_filter_button")
                             ) {
                                 Icon(
                                     imageVector = AppIcons.PersonSearch,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = selectedMemberLabel, maxLines = 1)
+                                Text(
+                                    text = selectedMemberLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
                             }
                             DropdownMenu(
@@ -358,15 +328,14 @@ fun RecapExportScreen(
         }
 
         // Totals Banner + Export Buttons (.xlsx, A4 PDF, WhatsApp)
-        item {
-            SoftNeumorphicCard(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+        SoftNeumorphicCard(
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -452,7 +421,7 @@ fun RecapExportScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
                             onClick = {
@@ -477,9 +446,10 @@ fun RecapExportScreen(
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(44.dp)
                                 .testTag("export_xlsx_button")
                         ) {
                             Icon(
@@ -514,9 +484,10 @@ fun RecapExportScreen(
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(44.dp)
                                 .testTag("export_pdf_button")
                         ) {
                             Icon(
@@ -551,7 +522,7 @@ fun RecapExportScreen(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(44.dp)
                             .testTag("export_whatsapp_summary_button")
                     ) {
                         Icon(
@@ -562,72 +533,66 @@ fun RecapExportScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Kirim Ringkasan Lembur ke WhatsApp")
                     }
-                }
             }
         }
 
         // Per-Member Recap Breakdown Table/Cards
-        item {
-            Text(
-                text = "Rekap Per Anggota (Mingguan & Bulanan)",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-        }
+        Text(
+            text = "Rekap Per Anggota (Mingguan & Bulanan)",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         if (summaries.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    title = "Belum Ada Data Anggota",
-                    subtitle = "Data rekap akan tampil otomatis setelah anggota disetujui dan mencatat lembur."
-                )
-            }
+            EmptyStateCard(
+                title = "Belum Ada Data Anggota",
+                subtitle = "Data rekap akan tampil otomatis setelah anggota disetujui dan mencatat lembur."
+            )
         } else {
-            items(summaries, key = { it.memberId }) { s ->
-                MemberRecapCard(
-                    workspace = workspace,
-                    member = membersById[s.memberId],
-                    summary = s,
-                    periodLabel = periodLabel,
-                    showPayEstimate = showPay
-                )
+            summaries.forEach { s ->
+                key(s.memberId) {
+                    MemberRecapCard(
+                        workspace = workspace,
+                        member = membersById[s.memberId],
+                        summary = s,
+                        periodLabel = periodLabel,
+                        showPayEstimate = showPay
+                    )
+                }
             }
         }
 
         // Detailed entries for selected period
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Rincian Catatan (${filteredEntries.size})",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-        }
+        Text(
+            text = "Rincian Catatan (${filteredEntries.size})",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         if (filteredEntries.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    title = "Tidak Ada Catatan pada Periode Ini",
-                    subtitle = "Coba ubah filter tanggal, minggu, bulan, atau anggota untuk melihat riwayat lembur lainnya."
-                )
-            }
+            EmptyStateCard(
+                title = "Tidak Ada Catatan pada Periode Ini",
+                subtitle = "Coba ubah filter tanggal, minggu, bulan, atau anggota untuk melihat riwayat lembur lainnya."
+            )
         } else {
-            items(filteredEntries, key = { "recap_${it.id}" }) { entry ->
-                val member = membersById[entry.memberId]
-                val isApproved = entry.parsedStatus == OvertimeStatus.APPROVED
-                val entryPay = if (showPay && isApproved) {
-                    OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
-                } else null
-                val breakdown = if (showPay && isApproved) {
-                    OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
-                } else null
+            filteredEntries.forEach { entry ->
+                key("recap_${entry.id}") {
+                    val member = membersById[entry.memberId]
+                    val isApproved = entry.parsedStatus == OvertimeStatus.APPROVED
+                    val entryPay = if (showPay && isApproved) {
+                        OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
+                    } else null
+                    val breakdown = if (showPay && isApproved) {
+                        OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
+                    } else null
 
-                OvertimeEntryCard(
-                    entry = entry,
-                    showMemberHeader = isAdmin,
-                    estimatedPayRupiah = entryPay,
-                    rateBreakdownLabel = breakdown
-                )
+                    OvertimeEntryCard(
+                        entry = entry,
+                        showMemberHeader = isAdmin,
+                        estimatedPayRupiah = entryPay,
+                        rateBreakdownLabel = breakdown
+                    )
+                }
             }
         }
     }
@@ -674,7 +639,7 @@ private fun MemberRecapCard(
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -695,11 +660,11 @@ private fun MemberRecapCard(
                 MemberRoleBadge(role = summary.role)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 RecapMetricPill(
                     label = "Minggu Ini",
@@ -720,7 +685,7 @@ private fun MemberRecapCard(
             }
 
             if (showPayEstimate && workspace.rateEnabled) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = statusColors.approvedContainer.copy(alpha = 0.65f),
@@ -728,7 +693,7 @@ private fun MemberRecapCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -754,7 +719,7 @@ private fun MemberRecapCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Periode $periodLabel: ${summary.approvedCount} disetujui • ${summary.pendingCount} menunggu • ${summary.rejectedCount} ditolak",
                 style = MaterialTheme.typography.labelSmall,
@@ -780,7 +745,7 @@ private fun RecapMetricPill(
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
         }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,

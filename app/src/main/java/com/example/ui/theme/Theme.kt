@@ -44,7 +44,7 @@ private val LightStatusColors = StatusColors(
     headerBackgroundEnd = RoyalIndigoLight,
     onHeaderBackground = Color.White,
     headerSubtitle = Color(0xFFDBEAFE),
-    cardBorder = Color(0xFFE1E7F2)
+    cardBorder = Color(0xFFCEDAE9)
 )
 
 private val DarkStatusColors = StatusColors(
@@ -62,7 +62,7 @@ private val DarkStatusColors = StatusColors(
     headerBackgroundEnd = Color(0xFF1E3A8A),
     onHeaderBackground = Color(0xFFF8FAFC),
     headerSubtitle = Color(0xFF93C5FD),
-    cardBorder = Color(0xFF2A344A)
+    cardBorder = Color(0xFF28344B)
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }

@@ -33,9 +33,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,27 +67,58 @@ fun SoftNeumorphicCard(
 ) {
     val statusColors = LocalStatusColors.current
     val resolvedBorder = borderColor ?: statusColors.cardBorder
-    val resolvedElevation = elevation ?: if (statusColors.isDark) 0.dp else 4.dp
+    val resolvedElevation = elevation ?: if (statusColors.isDark) 7.dp else 9.dp
+    val opaqueContainer = if (containerColor.alpha < 1f) {
+        containerColor.compositeOver(MaterialTheme.colorScheme.surface)
+    } else {
+        containerColor
+    }
+    val bevelBrush = if (statusColors.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF3E4E6E), resolvedBorder)
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color.White, resolvedBorder)
+        )
+    }
+    val ambientShadow = if (statusColors.isDark) {
+        Color.Black.copy(alpha = 0.65f)
+    } else {
+        Color(0xFF475569).copy(alpha = 0.34f)
+    }
+    val spotShadow = if (statusColors.isDark) {
+        Color.Black.copy(alpha = 0.75f)
+    } else {
+        Color(0xFF1E3A8A).copy(alpha = 0.24f)
+    }
+    val cardModifier = modifier.shadow(
+        elevation = resolvedElevation,
+        shape = shape,
+        clip = false,
+        ambientColor = ambientShadow,
+        spotColor = spotShadow
+    )
 
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier,
+            modifier = cardModifier,
             shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, resolvedBorder),
-            shadowElevation = resolvedElevation,
+            color = opaqueContainer,
+            border = BorderStroke(1.2.dp, bevelBrush),
+            shadowElevation = 0.dp,
             tonalElevation = 0.dp
         ) {
             Column(content = content)
         }
     } else {
         Surface(
-            modifier = modifier,
+            modifier = cardModifier,
             shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, resolvedBorder),
-            shadowElevation = resolvedElevation,
+            color = opaqueContainer,
+            border = BorderStroke(1.2.dp, bevelBrush),
+            shadowElevation = 0.dp,
             tonalElevation = 0.dp
         ) {
             Column(content = content)

@@ -5,7 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Share
@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +63,7 @@ import com.example.ui.theme.WhatsAppGreen
 import com.example.util.OvertimeTimeUtils
 import com.example.util.ReportExportUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MemberDashboardScreen(
     workspace: Workspace,
@@ -78,22 +80,25 @@ fun MemberDashboardScreen(
     val showPay = workspace.rateEnabled && showPayEstimate
     var statusFilter by remember { mutableStateOf<OvertimeStatus?>(null) }
     var pendingCancelEntry by remember { mutableStateOf<OvertimeEntry?>(null) }
+    val scrollState = rememberScrollState()
+    val bg = MaterialTheme.colorScheme.background
 
     val filteredEntries = remember(personalEntries, statusFilter) {
         if (statusFilter == null) personalEntries
         else personalEntries.filter { it.parsedStatus == statusFilter }
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
-            .background(MaterialTheme.colorScheme.background)
-            .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .background(bg)
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .background(bg)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Profile welcome banner
-        item {
-            SoftNeumorphicCard(
+        SoftNeumorphicCard(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -133,13 +138,11 @@ fun MemberDashboardScreen(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     MemberRoleBadge(role = member.parsedRole)
-                }
             }
         }
 
         // Personal Approved + Pending Overtime KPI Cards (Week / Month / Year)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Ringkasan Lembur Pribadi (Disetujui)",
                     style = MaterialTheme.typography.titleMedium,
@@ -178,8 +181,8 @@ fun MemberDashboardScreen(
                 if (showPay) {
                     SoftNeumorphicCard(
                         shape = RoundedCornerShape(14.dp),
-                        containerColor = statusColors.approvedContainer.copy(alpha = 0.72f),
-                        borderColor = statusColors.onApprovedContainer.copy(alpha = 0.25f),
+                        containerColor = statusColors.approvedContainer,
+                        borderColor = statusColors.onApprovedContainer.copy(alpha = 0.28f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("dashboard_monthly_pay_card")
@@ -226,12 +229,10 @@ fun MemberDashboardScreen(
                         }
                     }
                 }
-            }
         }
 
         // Quick Action Row: Log Overtime & Share Personal Summary to WhatsApp
-        item {
-            Row(
+        Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -286,64 +287,79 @@ fun MemberDashboardScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Kirim ke WA")
                 }
-            }
         }
 
-        // Personal History Header & Filter Chips
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Riwayat Lembur Saya (${filteredEntries.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+        // Personal History Header & Compact Filter Chips
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Riwayat Lembur Saya (${filteredEntries.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            val pendingCount = personalEntries.count { it.parsedStatus == OvertimeStatus.PENDING }
+            val approvedCount = personalEntries.count { it.parsedStatus == OvertimeStatus.APPROVED }
+            val rejectedCount = personalEntries.count { it.parsedStatus == OvertimeStatus.REJECTED }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = statusFilter == null,
+                    onClick = { statusFilter = null },
+                    label = { Text("Semua (${personalEntries.size})", maxLines = 1) }
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FilterChip(
-                            selected = statusFilter == null,
-                            onClick = { statusFilter = null },
-                            label = { Text("Semua (${personalEntries.size})") }
-                        )
-                    }
-                    items(OvertimeStatus.entries) { st ->
-                        val count = personalEntries.count { it.parsedStatus == st }
-                        FilterChip(
-                            selected = statusFilter == st,
-                            onClick = { statusFilter = if (statusFilter == st) null else st },
-                            label = { Text("${st.label} ($count)") }
-                        )
-                    }
-                }
+                FilterChip(
+                    selected = statusFilter == OvertimeStatus.PENDING,
+                    onClick = {
+                        statusFilter = if (statusFilter == OvertimeStatus.PENDING) null else OvertimeStatus.PENDING
+                    },
+                    label = { Text("Menunggu ($pendingCount)", maxLines = 1) }
+                )
+                FilterChip(
+                    selected = statusFilter == OvertimeStatus.APPROVED,
+                    onClick = {
+                        statusFilter = if (statusFilter == OvertimeStatus.APPROVED) null else OvertimeStatus.APPROVED
+                    },
+                    label = { Text("Disetujui ($approvedCount)", maxLines = 1) }
+                )
+                FilterChip(
+                    selected = statusFilter == OvertimeStatus.REJECTED,
+                    onClick = {
+                        statusFilter = if (statusFilter == OvertimeStatus.REJECTED) null else OvertimeStatus.REJECTED
+                    },
+                    label = { Text("Ditolak ($rejectedCount)", maxLines = 1) }
+                )
             }
         }
 
         if (filteredEntries.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    title = "Belum Ada Catatan Lembur",
-                    subtitle = "Catat jam lembur kerja Anda di sini (baik Anggota maupun Admin). Durasi lintas tengah malam dihitung otomatis.",
-                    actionLabel = "Catat Lembur Pertama",
-                    onAction = onOpenNewOvertime
-                )
-            }
+            EmptyStateCard(
+                title = "Belum Ada Catatan Lembur",
+                subtitle = "Catat jam lembur kerja Anda di sini (baik Anggota maupun Admin). Durasi lintas tengah malam dihitung otomatis.",
+                actionLabel = "Catat Lembur Pertama",
+                onAction = onOpenNewOvertime
+            )
         } else {
-            items(filteredEntries, key = { it.id }) { entry ->
-                val entryPay = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
-                    OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
-                } else null
-                val breakdown = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
-                    OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
-                } else null
+            filteredEntries.forEach { entry ->
+                key(entry.id) {
+                    val entryPay = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
+                        OvertimeTimeUtils.calculateEntryOvertimePay(entry.durationMinutes.toInt(), workspace, member)
+                    } else null
+                    val breakdown = if (showPay && entry.parsedStatus == OvertimeStatus.APPROVED) {
+                        OvertimeTimeUtils.describeEntryRateBreakdown(entry.durationMinutes.toInt(), workspace, member)
+                    } else null
 
-                OvertimeEntryCard(
-                    entry = entry,
-                    showMemberHeader = false,
-                    estimatedPayRupiah = entryPay,
-                    rateBreakdownLabel = breakdown,
-                    canEditOrCancel = entry.parsedStatus == OvertimeStatus.PENDING,
-                    onEditClick = { onEditEntry(entry) },
-                    onCancelClick = { pendingCancelEntry = entry }
-                )
+                    OvertimeEntryCard(
+                        entry = entry,
+                        showMemberHeader = false,
+                        estimatedPayRupiah = entryPay,
+                        rateBreakdownLabel = breakdown,
+                        canEditOrCancel = entry.parsedStatus == OvertimeStatus.PENDING,
+                        onEditClick = { onEditEntry(entry) },
+                        onCancelClick = { pendingCancelEntry = entry }
+                    )
+                }
             }
         }
     }

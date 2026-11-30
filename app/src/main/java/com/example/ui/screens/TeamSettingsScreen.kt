@@ -3,10 +3,19 @@ package com.example.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,14 +49,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppThemeMode
 import com.example.model.MemberRole
@@ -61,6 +73,7 @@ import com.example.ui.components.MemberRoleBadge
 import com.example.ui.components.QuickGuideDialog
 import com.example.ui.components.SoftNeumorphicCard
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.theme.WhatsAppOnGreen
 import com.example.util.OvertimeTimeUtils
@@ -99,10 +112,16 @@ fun TeamSettingsScreen(
     val adminCount = members.count { it.parsedRole.isAdminRole }
     val portalUrl = OvertimeTimeUtils.resolveWebPortalUrl(workspace)
 
+    val statusColors = LocalStatusColors.current
     var showProfileDialog by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var showTeamRateDialog by remember { mutableStateOf(false) }
     var editingRateMember by remember { mutableStateOf<WorkspaceMember?>(null) }
+
+    var expandedInvite by rememberSaveable { mutableStateOf(false) }
+    var expandedRates by rememberSaveable { mutableStateOf(false) }
+    var expandedMembers by rememberSaveable { mutableStateOf(false) }
+    var expandedSettings by rememberSaveable { mutableStateOf(false) }
 
     fun copyToClipboard(label: String, text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -110,656 +129,599 @@ fun TeamSettingsScreen(
         onShowMessage("$label disalin ke clipboard.")
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.background)
-            .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.background)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Invite Code & Responsive Web Portal Share Card
-        item {
-            SoftNeumorphicCard(
-                shape = RoundedCornerShape(16.dp),
-                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = workspace.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Kode Bergabung & Portal Web (iOS Safari / Desktop)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (workspace.demoMode) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "MODE DEMO",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                RoundedCornerShape(12.dp)
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "KODE TIM UNIK",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = workspace.joinCode,
-                                fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("workspace_join_code_text")
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { copyToClipboard("Kode Tim", workspace.joinCode) },
-                            modifier = Modifier.testTag("copy_join_code_button")
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.ContentCopy,
-                                contentDescription = "Salin kode",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Salin")
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                RoundedCornerShape(10.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = portalUrl,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { copyToClipboard("Link Portal Web", portalUrl) }) {
-                            Text("Salin Link")
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            val msg = ReportExportUtils.buildWhatsAppInviteMessage(
-                                workspaceName = workspace.name,
-                                joinCode = workspace.joinCode,
-                                webPortalUrl = portalUrl
-                            )
-                            ReportExportUtils.shareTextToWhatsApp(context, msg)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = WhatsAppGreen,
-                            contentColor = WhatsAppOnGreen
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("share_invite_whatsapp_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Bagikan Kode & Link Web ke WhatsApp")
-                    }
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Pengaturan Tim & Workspace",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Ketuk kartu di bawah untuk membuka atau menutup detail",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         // Demo Persona Switcher Banner
         if (workspace.demoMode) {
-            item {
-                SoftNeumorphicCard(
-                    shape = RoundedCornerShape(14.dp),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Simulasi Peran Demo",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "Aktif sebagai ${activeMember.fullName} (${activeMember.parsedRole.label})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = onOpenDemoPersonaPicker,
-                            modifier = Modifier.testTag("switch_demo_persona_button")
-                        ) {
-                            Text("Ganti Peran")
-                        }
-                    }
-                }
-            }
-        }
-
-        // Optional Overtime Rate & Flat / Tiered Rate Card
-        item {
-            SoftNeumorphicCard(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("hourly_rate_settings_card")
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Payments,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Aktifkan Perhitungan Tarif / Upah Lembur",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (workspace.rateEnabled) {
-                                        "Aktif — mendukung Tarif Rata atau Bertingkat (Jam ke-1, ke-2, ke-3+)."
-                                    } else {
-                                        "Nonaktif — aplikasi hanya menghitung total durasi jam lembur tanpa kolom Rupiah."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        if (isAdmin) {
-                            Switch(
-                                checked = workspace.rateEnabled,
-                                enabled = !isBusy,
-                                onCheckedChange = { enabled ->
-                                    onUpdateWorkspaceRateSettings(
-                                        enabled,
-                                        workspace.parsedRateMode,
-                                        workspace.defaultHourlyRate,
-                                        workspace.tier1HourlyRate,
-                                        workspace.tier2HourlyRate,
-                                        workspace.tier3PlusHourlyRate
-                                    )
-                                },
-                                modifier = Modifier.testTag("switch_workspace_rate_enabled")
-                            )
-                        }
-                    }
-
-                    if (workspace.rateEnabled) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        // Rate Mode Summary & Admin Editor Trigger
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Mode Tarif Tim: ${workspace.parsedRateMode.label}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                        Text(
-                                            text = OvertimeTimeUtils.describeRateSummary(workspace),
-                                            fontFamily = JetBrainsMono,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.testTag("team_default_rate_text")
-                                        )
-                                    }
-                                    if (isAdmin) {
-                                        OutlinedButton(
-                                            onClick = { showTeamRateDialog = true },
-                                            enabled = !isBusy,
-                                            modifier = Modifier.testTag("edit_team_default_rate_button")
-                                        ) {
-                                            Text("Atur Tarif")
-                                        }
-                                    }
-                                }
-
-                                if (workspace.parsedRateMode == OvertimeRateMode.TIERED) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        TierPreviewChip(
-                                            label = "Jam ke-1",
-                                            amount = workspace.tier1HourlyRate,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TierPreviewChip(
-                                            label = "Jam ke-2",
-                                            amount = workspace.tier2HourlyRate,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        TierPreviewChip(
-                                            label = "Jam ke-3+",
-                                            amount = workspace.tier3PlusHourlyRate,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Quick Mode Switcher for Admin (Flat vs Tiered)
-                        if (isAdmin) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = workspace.parsedRateMode == OvertimeRateMode.FLAT,
-                                    onClick = {
-                                        if (workspace.parsedRateMode != OvertimeRateMode.FLAT) {
-                                            onUpdateWorkspaceRateSettings(
-                                                true,
-                                                OvertimeRateMode.FLAT,
-                                                workspace.defaultHourlyRate,
-                                                workspace.tier1HourlyRate,
-                                                workspace.tier2HourlyRate,
-                                                workspace.tier3PlusHourlyRate
-                                            )
-                                        }
-                                    },
-                                    label = { Text("Mode A: Rata / Jam") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("rate_mode_flat_chip")
-                                )
-                                FilterChip(
-                                    selected = workspace.parsedRateMode == OvertimeRateMode.TIERED,
-                                    onClick = {
-                                        if (workspace.parsedRateMode != OvertimeRateMode.TIERED) {
-                                            onUpdateWorkspaceRateSettings(
-                                                true,
-                                                OvertimeRateMode.TIERED,
-                                                workspace.defaultHourlyRate,
-                                                workspace.tier1HourlyRate,
-                                                workspace.tier2HourlyRate,
-                                                workspace.tier3PlusHourlyRate
-                                            )
-                                        }
-                                    },
-                                    label = { Text("Mode B: Bertingkat") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("rate_mode_tiered_chip")
-                                )
-                            }
-                        }
-
-                        // Local UI toggle to show/hide Rupiah figures on personal screen
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Tampilkan Estimasi Upah di Layar",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (showPayEstimate) {
-                                        "Aktif — nominal Rupiah tampil di ringkasan, rekap & ekspor."
-                                    } else {
-                                        "Disembunyikan di perangkat ini — fokus durasi jam saja."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = showPayEstimate,
-                                onCheckedChange = { onSetShowPayEstimate(it) },
-                                modifier = Modifier.testTag("toggle_show_pay_estimate")
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Multi-Admin & Members Roster Header (up to 10 Admins)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Anggota & Multi-Admin (${members.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = if (isPrimaryAdmin) {
-                            "Anda dapat mengangkat hingga 10 Admin atau mengatur tarif khusus per anggota"
-                        } else if (isAdmin) {
-                            "Daftar Admin & Anggota aktif dalam tim ini"
-                        } else {
-                            "Daftar Admin & Anggota aktif dalam tim ini"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.AdminPanelSettings,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "$adminCount / 10 Admin",
-                            fontFamily = JetBrainsMono,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-        }
-
-        items(members, key = { it.id }) { m ->
-            val role = m.parsedRole
-            val canToggleRole = isPrimaryAdmin && role != MemberRole.PRIMARY_ADMIN
-            val effectiveFlatRate = m.effectiveHourlyRate(workspace.defaultHourlyRate)
             SoftNeumorphicCard(
                 shape = RoundedCornerShape(14.dp),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Simulasi Peran Demo",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = "Aktif sebagai ${activeMember.fullName} (${activeMember.parsedRole.label})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = onOpenDemoPersonaPicker,
+                        modifier = Modifier.testTag("switch_demo_persona_button")
+                    ) {
+                        Text("Ganti Peran")
+                    }
+                }
+            }
+        }
+
+        // Card 1: Invite Code & Web Portal (Collapsible)
+        ExpandableTeamSectionCard(
+                title = workspace.name,
+                subtitle = "Kode: ${workspace.joinCode} • Portal iOS & Desktop",
+                icon = AppIcons.Language,
+                badgeText = workspace.joinCode,
+                badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                expanded = expandedInvite,
+                onToggle = { expandedInvite = !expandedInvite },
+                headerTestTag = "team_section_invite_card"
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "KODE TIM UNIK",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = workspace.joinCode,
+                            fontFamily = JetBrainsMono,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("workspace_join_code_text")
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { copyToClipboard("Kode Tim", workspace.joinCode) },
+                        modifier = Modifier.testTag("copy_join_code_button")
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ContentCopy,
+                            contentDescription = "Salin kode",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Salin")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = portalUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { copyToClipboard("Link Portal Web", portalUrl) }) {
+                        Text("Salin Link")
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val msg = ReportExportUtils.buildWhatsAppInviteMessage(
+                            workspaceName = workspace.name,
+                            joinCode = workspace.joinCode,
+                            webPortalUrl = portalUrl
+                        )
+                        ReportExportUtils.shareTextToWhatsApp(context, msg)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WhatsAppGreen,
+                        contentColor = WhatsAppOnGreen
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("share_invite_whatsapp_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Bagikan Kode & Link Web ke WhatsApp")
+                }
+        }
+
+        // Card 2: Optional Overtime Rate & Flat / Tiered Rate (Collapsible)
+        ExpandableTeamSectionCard(
+                title = "Tarif & Upah Lembur",
+                subtitle = if (workspace.rateEnabled) {
+                    "${workspace.parsedRateMode.label} • ${OvertimeTimeUtils.describeRateSummary(workspace)}"
+                } else {
+                    "Nonaktif — Fokus total durasi jam lembur"
+                },
+                icon = AppIcons.Payments,
+                badgeText = if (workspace.rateEnabled) "Aktif" else "Nonaktif",
+                badgeContainerColor = if (workspace.rateEnabled) statusColors.approvedContainer else MaterialTheme.colorScheme.surfaceVariant,
+                badgeContentColor = if (workspace.rateEnabled) statusColors.onApprovedContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                expanded = expandedRates,
+                onToggle = { expandedRates = !expandedRates },
+                headerTestTag = "hourly_rate_settings_card"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Aktifkan Perhitungan Tarif / Upah Lembur",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (workspace.rateEnabled) {
+                                "Aktif — mendukung Tarif Rata atau Bertingkat (Jam ke-1, ke-2, ke-3+)."
+                            } else {
+                                "Nonaktif — aplikasi hanya menghitung total durasi jam lembur tanpa kolom Rupiah."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (isAdmin) {
+                        Switch(
+                            checked = workspace.rateEnabled,
+                            enabled = !isBusy,
+                            onCheckedChange = { enabled ->
+                                onUpdateWorkspaceRateSettings(
+                                    enabled,
+                                    workspace.parsedRateMode,
+                                    workspace.defaultHourlyRate,
+                                    workspace.tier1HourlyRate,
+                                    workspace.tier2HourlyRate,
+                                    workspace.tier3PlusHourlyRate
+                                )
+                            },
+                            modifier = Modifier.testTag("switch_workspace_rate_enabled")
+                        )
+                    }
+                }
+
+                if (workspace.rateEnabled) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Mode Tarif Tim: ${workspace.parsedRateMode.label}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        text = OvertimeTimeUtils.describeRateSummary(workspace),
+                                        fontFamily = JetBrainsMono,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.testTag("team_default_rate_text")
+                                    )
+                                }
+                                if (isAdmin) {
+                                    OutlinedButton(
+                                        onClick = { showTeamRateDialog = true },
+                                        enabled = !isBusy,
+                                        modifier = Modifier.testTag("edit_team_default_rate_button")
+                                    ) {
+                                        Text("Atur Tarif")
+                                    }
+                                }
+                            }
+
+                            if (workspace.parsedRateMode == OvertimeRateMode.TIERED) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TierPreviewChip(
+                                        label = "Jam ke-1",
+                                        amount = workspace.tier1HourlyRate,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TierPreviewChip(
+                                        label = "Jam ke-2",
+                                        amount = workspace.tier2HourlyRate,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TierPreviewChip(
+                                        label = "Jam ke-3+",
+                                        amount = workspace.tier3PlusHourlyRate,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (isAdmin) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = workspace.parsedRateMode == OvertimeRateMode.FLAT,
+                                onClick = {
+                                    if (workspace.parsedRateMode != OvertimeRateMode.FLAT) {
+                                        onUpdateWorkspaceRateSettings(
+                                            true,
+                                            OvertimeRateMode.FLAT,
+                                            workspace.defaultHourlyRate,
+                                            workspace.tier1HourlyRate,
+                                            workspace.tier2HourlyRate,
+                                            workspace.tier3PlusHourlyRate
+                                        )
+                                    }
+                                },
+                                label = { Text("Mode A: Rata / Jam") },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("rate_mode_flat_chip")
+                            )
+                            FilterChip(
+                                selected = workspace.parsedRateMode == OvertimeRateMode.TIERED,
+                                onClick = {
+                                    if (workspace.parsedRateMode != OvertimeRateMode.TIERED) {
+                                        onUpdateWorkspaceRateSettings(
+                                            true,
+                                            OvertimeRateMode.TIERED,
+                                            workspace.defaultHourlyRate,
+                                            workspace.tier1HourlyRate,
+                                            workspace.tier2HourlyRate,
+                                            workspace.tier3PlusHourlyRate
+                                        )
+                                    }
+                                },
+                                label = { Text("Mode B: Bertingkat") },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("rate_mode_tiered_chip")
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = m.fullName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                MemberRoleBadge(role = role)
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = m.division + if (m.hasPin) "  •  PIN Aktif" else "",
+                                text = "Tampilkan Estimasi Upah di Layar",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (showPayEstimate) {
+                                    "Aktif — nominal Rupiah tampil di ringkasan, rekap & ekspor."
+                                } else {
+                                    "Disembunyikan di perangkat ini — fokus durasi jam saja."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT && effectiveFlatRate > 0L) {
-                                Spacer(modifier = Modifier.height(3.dp))
-                                val rateOrigin = if (m.hourlyRate > 0L) "Khusus" else "Default Tim"
-                                Text(
-                                    text = "Tarif: ${OvertimeTimeUtils.formatRupiah(effectiveFlatRate)}/jam ($rateOrigin)",
-                                    fontFamily = JetBrainsMono,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
                         }
-
-                        if (canToggleRole) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Switch(
-                                    checked = role == MemberRole.ADMIN,
-                                    enabled = !isBusy && (role == MemberRole.ADMIN || adminCount < 10),
-                                    onCheckedChange = { checked -> onToggleMemberAdmin(m, checked) },
-                                    modifier = Modifier.testTag("toggle_admin_${m.id}")
-                                )
-                                Text(
-                                    text = if (role == MemberRole.ADMIN) "Admin" else "Jadikan Admin",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    if (isAdmin && workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = { editingRateMember = m },
-                                enabled = !isBusy,
-                                modifier = Modifier.testTag("set_member_rate_${m.id}")
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Payments,
-                                    contentDescription = "Atur tarif anggota",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (m.hourlyRate > 0L) "Ubah Tarif Khusus" else "Atur Tarif Khusus")
-                            }
-                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = showPayEstimate,
+                            onCheckedChange = { onSetShowPayEstimate(it) },
+                            modifier = Modifier.testTag("toggle_show_pay_estimate")
+                        )
                     }
                 }
-            }
         }
 
-        // App Preferences, PIN Security, Quick Guide & Account Controls
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            SoftNeumorphicCard(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+        // Card 3: Members & Multi-Admin Roster (Collapsible)
+        ExpandableTeamSectionCard(
+                title = "Anggota & Multi-Admin (${members.size})",
+                subtitle = if (isPrimaryAdmin) {
+                    "Angkat hingga 10 Admin & atur tarif khusus"
+                } else {
+                    "Daftar Admin & Anggota aktif dalam tim ini"
+                },
+                icon = AppIcons.GroupsOutlined,
+                badgeText = "$adminCount / 10 Admin",
+                badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                expanded = expandedMembers,
+                onToggle = { expandedMembers = !expandedMembers },
+                headerTestTag = "team_section_members_card"
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Pengaturan & Keamanan",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                members.forEachIndexed { index, m ->
+                    val role = m.parsedRole
+                    val canToggleRole = isPrimaryAdmin && role != MemberRole.PRIMARY_ADMIN
+                    val effectiveFlatRate = m.effectiveHourlyRate(workspace.defaultHourlyRate)
 
-                    Text(
-                        text = "Tampilan Tema (Soft Neumorphism)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        AppThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { onSelectThemeMode(mode) },
-                                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("theme_mode_${mode.name.lowercase()}")
-                            )
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = m.fullName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        MemberRoleBadge(role = role)
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = m.division + if (m.hasPin) "  •  PIN Aktif" else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT && effectiveFlatRate > 0L) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        val rateOrigin = if (m.hourlyRate > 0L) "Khusus" else "Default Tim"
+                                        Text(
+                                            text = "Tarif: ${OvertimeTimeUtils.formatRupiah(effectiveFlatRate)}/jam ($rateOrigin)",
+                                            fontFamily = JetBrainsMono,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+
+                                if (canToggleRole) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Switch(
+                                            checked = role == MemberRole.ADMIN,
+                                            enabled = !isBusy && (role == MemberRole.ADMIN || adminCount < 10),
+                                            onCheckedChange = { checked -> onToggleMemberAdmin(m, checked) },
+                                            modifier = Modifier.testTag("toggle_admin_${m.id}")
+                                        )
+                                        Text(
+                                            text = if (role == MemberRole.ADMIN) "Admin" else "Jadikan Admin",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (isAdmin && workspace.rateEnabled && workspace.parsedRateMode == OvertimeRateMode.FLAT) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = { editingRateMember = m },
+                                        enabled = !isBusy,
+                                        modifier = Modifier.testTag("set_member_rate_${m.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Payments,
+                                            contentDescription = "Atur tarif anggota",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(if (m.hourlyRate > 0L) "Ubah Tarif Khusus" else "Atur Tarif Khusus")
+                                    }
+                                }
+                            }
                         }
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    OutlinedButton(
-                        onClick = { showProfileDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("edit_profile_pin_button")
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Key,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Ubah Profil, PIN & Tarif Pribadi")
-                    }
-
-                    OutlinedButton(
-                        onClick = { showGuideDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_guide_button")
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.HelpOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Panduan Penggunaan Singkat")
-                    }
-
-                    OutlinedButton(
-                        onClick = onSwitchWorkspace,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("switch_workspace_button")
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.SwapHoriz,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Ganti / Buat Ruang Kerja Tim")
-                    }
-
-                    TextButton(
-                        onClick = onSignOut,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Logout,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Keluar Akun Google")
+                    if (index < members.lastIndex) {
+                        Spacer(modifier = Modifier.height(2.dp))
                     }
                 }
-            }
+        }
+
+        // Card 4: App Preferences, PIN Security, Quick Guide & Account Controls (Collapsible)
+        ExpandableTeamSectionCard(
+                title = "Pengaturan, Tema & Akun",
+                subtitle = "${themeMode.label} • ${activeMember.fullName}",
+                icon = AppIcons.AdminPanelSettings,
+                badgeText = null,
+                badgeContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                badgeContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                expanded = expandedSettings,
+                onToggle = { expandedSettings = !expandedSettings },
+                headerTestTag = "team_section_settings_card"
+            ) {
+                Text(
+                    text = "Tampilan Tema (Soft Neumorphism)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { onSelectThemeMode(mode) },
+                            label = {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("theme_mode_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                OutlinedButton(
+                    onClick = { showProfileDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("edit_profile_pin_button")
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Key,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ubah Profil, PIN & Tarif Pribadi")
+                }
+
+                OutlinedButton(
+                    onClick = { showGuideDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_guide_button")
+                ) {
+                    Icon(
+                        imageVector = AppIcons.HelpOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Panduan Penggunaan Singkat")
+                }
+
+                OutlinedButton(
+                    onClick = onSwitchWorkspace,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("switch_workspace_button")
+                ) {
+                    Icon(
+                        imageVector = AppIcons.SwapHoriz,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ganti / Buat Ruang Kerja Tim")
+                }
+
+                TextButton(
+                    onClick = onSignOut,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_sign_out_button")
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Keluar Akun Google")
+                }
         }
     }
 
@@ -808,6 +770,122 @@ fun TeamSettingsScreen(
 
     if (showGuideDialog) {
         QuickGuideDialog(onDismiss = { showGuideDialog = false })
+    }
+}
+
+@Composable
+private fun ExpandableTeamSectionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    badgeText: String?,
+    badgeContainerColor: Color,
+    badgeContentColor: Color,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    headerTestTag: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "team_card_chevron"
+    )
+
+    SoftNeumorphicCard(
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(headerTestTag)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(11.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (!badgeText.isNullOrBlank()) {
+                    Surface(
+                        color = badgeContainerColor,
+                        contentColor = badgeContentColor,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontFamily = JetBrainsMono,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = AppIcons.ExpandMore,
+                    contentDescription = if (expanded) "Tutup kartu" else "Buka kartu",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content
+                    )
+                }
+            }
+        }
     }
 }
 
